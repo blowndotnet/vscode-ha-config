@@ -83,4 +83,26 @@ suite("Template entity attributes schema", () => {
   test("rejects a number for attributes", async () => {
     assert.notDeepEqual(await attributeDiagnostics("sensor", "42"), []);
   });
+
+  // Issue #232: only the legacy platform's attribution_template was known
+  for (const attribution of ["\"Data provided by KMI\"", "\"{{ state_attr('weather.home', 'attribution') }}\""]) {
+    test(`weather accepts attribution: ${attribution}`, async () => {
+      const text = [
+        "- weather:",
+        "    - name: Home",
+        "      condition: \"{{ states('weather.home') }}\"",
+        "      temperature: \"{{ state_attr('weather.home', 'temperature') }}\"",
+        "      humidity: \"{{ state_attr('weather.home', 'humidity') }}\"",
+        `      attribution: ${attribution}`,
+        "",
+      ].join("\n");
+      const document = TextDocument.create(
+        `file:///template-attributes-${++version}.yaml`,
+        "yaml",
+        1,
+        text,
+      );
+      assert.deepEqual((await service.doValidation(document, false)).map(diagnosticText), []);
+    });
+  }
 });

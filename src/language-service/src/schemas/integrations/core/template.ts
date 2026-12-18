@@ -958,6 +958,12 @@ interface WeatherItem extends BaseItem {
   apparent_temperature?: Template;
 
   /**
+   * Defines a template for the attribution to be shown in the frontend.
+   * https://www.home-assistant.io/integrations/template#attribution
+   */
+  attribution?: Template;
+
+  /**
    * Defines a template for the cloud coverage.
    * https://www.home-assistant.io/integrations/template#cloud_coverage
    */
