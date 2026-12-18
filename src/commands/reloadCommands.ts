@@ -4,7 +4,12 @@ import type {
   ReloadAction,
   ReloadActionsResult,
 } from "../language-service/src/home-assistant/reloadActions";
-import { callService, callServiceAndReport, RequestSender } from "./callService";
+import {
+  callService,
+  callServiceAndReport,
+  reportInstanceChanged,
+  RequestSender,
+} from "./callService";
 
 /**
  * Register all reload related commands
@@ -36,8 +41,13 @@ export function registerReloadCommands(
   );
 }
 
-/** The reload actions Home Assistant has, or undefined, with an error shown, if it can't be asked */
-async function getReloadActions(client: RequestSender): Promise<ReloadAction[] | undefined> {
+/**
+ * The reload actions Home Assistant has, each with the instance it came from, or undefined, with
+ * an error shown, if it can't be asked
+ */
+async function getReloadActions(
+  client: RequestSender,
+): Promise<(ReloadAction & { instance: string })[] | undefined> {
   const result = await vscode.window.withProgress(
     {
       location: vscode.ProgressLocation.Window,
@@ -57,7 +67,8 @@ async function getReloadActions(client: RequestSender): Promise<ReloadAction[] |
     );
     return undefined;
   }
-  return result.actions;
+  // Each call is then made only on the Home Assistant the action came from
+  return result.actions.map((action) => ({ ...action, instance: result.instance }));
 }
 
 /** Reloads the input helpers Home Assistant has */
@@ -74,15 +85,24 @@ export async function reloadInputs(client: RequestSender): Promise<void> {
     return;
   }
   const failures: string[] = [];
+  let instanceChanged = false;
   await Promise.all(
     inputs.map(async (action) => {
       const result = await callService(client, action);
-      if (result.success === false) {
+      if (result.success === false && result.instanceChanged) {
+        instanceChanged = true;
+      } else if (result.success === false) {
         failures.push(`${action.domain}: ${result.error}`);
       }
     }),
   );
-  if (failures.length > 0) {
+  if (instanceChanged) {
+    // Each call is checked, and those sent after the change were refused
+    await reportInstanceChanged("Not all Home Assistant inputs were reloaded", {
+      label: "Try again",
+      run: () => reloadInputs(client),
+    });
+  } else if (failures.length > 0) {
     void vscode.window.showErrorMessage(
       `Reloading Home Assistant inputs failed for ${failures.join("; ")}`,
     );
@@ -121,7 +141,9 @@ export async function showReloadIntegrations(client: RequestSender): Promise<voi
     matchOnDescription: true,
   });
   if (selected) {
-    await callServiceAndReport(client, selected.action);
+    await callServiceAndReport(client, selected.action, {
+      retry: { label: "Show the list again", run: () => showReloadIntegrations(client) },
+    });
   }
 }
 

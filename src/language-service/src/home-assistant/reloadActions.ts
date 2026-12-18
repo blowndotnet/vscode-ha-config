@@ -11,15 +11,25 @@ export interface DomainServices {
   services: HassServices[string];
 }
 
-/** The answer to a request for the reload actions: they, or why they can't be listed */
+/**
+ * The answer to a request for the reload actions: they, or why they can't be listed. instance
+ * names the Home Assistant they came from; a call made with it runs only on that instance.
+ */
 export type ReloadActionsResult =
-  | { success: true; actions: ReloadAction[] }
+  | { success: true; actions: ReloadAction[]; instance: string }
   | { success: false; error: string };
 
-/** How a service call went. connectionLost: it ended without an answer from Home Assistant */
+/**
+ * How a service call went. connectionLost: it ended without an answer from Home Assistant.
+ * instanceChanged: it wasn't made, as the server now connects to another Home Assistant than
+ * the one the call was meant for.
+ */
 export type ServiceCallResult =
   | { success: true }
-  | { success: false; error: string; connectionLost: boolean };
+  | { success: false; error: string; connectionLost: boolean; instanceChanged?: boolean };
+
+export const INSTANCE_CHANGED =
+  "The connection moved to another Home Assistant instance after the list of actions was fetched";
 
 interface Field {
   required?: boolean;
