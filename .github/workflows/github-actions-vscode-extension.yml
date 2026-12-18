@@ -86,7 +86,7 @@ jobs:
     runs-on: >-
       ${{ matrix.os == 'macos-latest'
       && github.event_name != 'pull_request'
-      && github.repository == 'jlusky/vscode-ha-config'
+      && github.repository == 'blowndotnet/vscode-ha-config'
       && fromJSON('["self-hosted", "macOS", "poptart"]')
       || matrix.os }}
     timeout-minutes: 20

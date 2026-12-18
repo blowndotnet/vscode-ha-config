@@ -16,12 +16,12 @@
   "publisher": "blown",
   "repository": {
     "type": "git",
-    "url": "https://github.com/jlusky/vscode-ha-config"
+    "url": "https://github.com/blowndotnet/vscode-ha-config"
   },
   "bugs": {
-    "url": "https://github.com/jlusky/vscode-ha-config/issues"
+    "url": "https://github.com/blowndotnet/vscode-ha-config/issues"
   },
-  "homepage": "https://github.com/jlusky/vscode-ha-config#readme",
+  "homepage": "https://github.com/blowndotnet/vscode-ha-config#readme",
   "license": "MIT",
   "icon": "assets/logo.png",
   "activationEvents": [

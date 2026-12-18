@@ -10,4 +10,4 @@
 
 ## Reporting a Vulnerability
 
-To report a security vulnerability, click the Report a vulnerability button on https://github.com/jlusky/vscode-ha-config/security.
+To report a security vulnerability, click the Report a vulnerability button on https://github.com/blowndotnet/vscode-ha-config/security.

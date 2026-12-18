@@ -9,7 +9,7 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/jlusky/vscode-ha-config.git",
+    "url": "git+https://github.com/blowndotnet/vscode-ha-config.git",
     "directory": "src/language-service"
   },
   "keywords": [
@@ -22,9 +22,9 @@
   "author": "Kees Schollaart",
   "license": "MIT",
   "bugs": {
-    "url": "https://github.com/jlusky/vscode-ha-config/issues"
+    "url": "https://github.com/blowndotnet/vscode-ha-config/issues"
   },
-  "homepage": "https://github.com/jlusky/vscode-ha-config/tree/dev/src/language-service#readme",
+  "homepage": "https://github.com/blowndotnet/vscode-ha-config/tree/dev/src/language-service#readme",
   "scripts": {
     "clean": "rimraf lib",
     "compile": "ts-node src/schemas/generateSchemas.ts --quick && tsc -p .",

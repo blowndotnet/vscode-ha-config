@@ -1,6 +1,6 @@
 <h1 align="center">
 
-<img src="https://raw.githubusercontent.com/jlusky/vscode-ha-config/dev/assets/header.png" width="720" alt="HA Config - Home Assistant Configuration for Visual Studio Code"/>
+<img src="https://raw.githubusercontent.com/blowndotnet/vscode-ha-config/dev/assets/header.png" width="720" alt="HA Config - Home Assistant Configuration for Visual Studio Code"/>
 
 </h1>
 
@@ -30,14 +30,14 @@ It's published as a separate extension, `blown.vscode-ha-config`, and doesn't up
 
 3. Connect to Home Assistant: run **Home Assistant: Manage Home Assistant Authentication** from the Command Palette (Ctrl+Shift+P, or Cmd+Shift+P on macOS), choose **Set Token**, and enter your instance URL and a [Long-Lived Access Token](https://www.home-assistant.io/docs/authentication/#your-account-profile). They're kept in your operating system's credential store, not in your settings.
 
-   To give a workspace its own instance, or to use environment variables, see [the How-To in the Wiki](https://github.com/jlusky/vscode-ha-config/wiki/Configure-connection-and-authentication)
+   To give a workspace its own instance, or to use environment variables, see [the How-To in the Wiki](https://github.com/blowndotnet/vscode-ha-config/wiki/Configure-connection-and-authentication)
 
 4. Continue reading in the Wiki:
 
-   - [Configure connection and authentication](https://github.com/jlusky/vscode-ha-config/wiki/Configure-connection-and-authentication)
-   - [VS Code Remote SSH](https://github.com/jlusky/vscode-ha-config/wiki/VS-Code-Remote-SSH)
-   - [Your config, local or remote?](https://github.com/jlusky/vscode-ha-config/wiki/Your-config,-local-or-remote%3F)
-   - [The troubleshooting guide](https://github.com/jlusky/vscode-ha-config/wiki/Troubleshooting)
+   - [Configure connection and authentication](https://github.com/blowndotnet/vscode-ha-config/wiki/Configure-connection-and-authentication)
+   - [VS Code Remote SSH](https://github.com/blowndotnet/vscode-ha-config/wiki/VS-Code-Remote-SSH)
+   - [Your config, local or remote?](https://github.com/blowndotnet/vscode-ha-config/wiki/Your-config,-local-or-remote%3F)
+   - [The troubleshooting guide](https://github.com/blowndotnet/vscode-ha-config/wiki/Troubleshooting)
 
 # Features
 
@@ -45,33 +45,33 @@ It's published as a separate extension, `blown.vscode-ha-config`, and doesn't up
 
 When connected with your Home Assistant server, entity IDs and actions will be auto-completed.
 
-<img src="https://raw.githubusercontent.com/jlusky/vscode-ha-config/dev/assets/entity_service_completion.gif">
+<img src="https://raw.githubusercontent.com/blowndotnet/vscode-ha-config/dev/assets/entity_service_completion.gif">
 
 ## Completion & Validation for Configuration & Lovelace Schema
 
 Most of the scheme's of Home Assistant will be validated and things like properties, values and enums will be auto-completed. This extension understands the behaviour of Home Assistant '!include...' behaviour and use this to provide scoped validation for all your files.
 
-<img src="https://raw.githubusercontent.com/jlusky/vscode-ha-config/dev/assets/schema_validation_completion.gif">
+<img src="https://raw.githubusercontent.com/blowndotnet/vscode-ha-config/dev/assets/schema_validation_completion.gif">
 
 Deprecation Warnings:
 
-<img src="https://raw.githubusercontent.com/jlusky/vscode-ha-config/dev/assets/deprecation-warnings.png">
+<img src="https://raw.githubusercontent.com/blowndotnet/vscode-ha-config/dev/assets/deprecation-warnings.png">
 
 Schema Documentation
 
-<img src="https://raw.githubusercontent.com/jlusky/vscode-ha-config/dev/assets/schema-documentation.png">
+<img src="https://raw.githubusercontent.com/blowndotnet/vscode-ha-config/dev/assets/schema-documentation.png">
 
 ## Go to Definition for Includes
 
 Easy navigate between your files references via the different !include... tags using 'f12' / 'Go to Definition'.
 
-<img src="https://raw.githubusercontent.com/jlusky/vscode-ha-config/dev/assets/go_to_definition.gif">
+<img src="https://raw.githubusercontent.com/blowndotnet/vscode-ha-config/dev/assets/go_to_definition.gif">
 
 ## Snippets
 
 Snippets allow you to create commonly used data structures very quickly.
 
-<img src="https://raw.githubusercontent.com/jlusky/vscode-ha-config/dev/assets/snippet.gif">
+<img src="https://raw.githubusercontent.com/blowndotnet/vscode-ha-config/dev/assets/snippet.gif">
 
 ## Commands
 
@@ -126,16 +126,16 @@ Evaluate Jinja templates via Home Assistant's API and see how they would render:
 
 # Contribution
 
-- [How to update the schemas](https://github.com/jlusky/vscode-ha-config/wiki/HowTo:-Update-the-schema's)
-- [Local Development](https://github.com/jlusky/vscode-ha-config/wiki/Local-development-of-this-Extension)
+- [How to update the schemas](https://github.com/blowndotnet/vscode-ha-config/wiki/HowTo:-Update-the-schema's)
+- [Local Development](https://github.com/blowndotnet/vscode-ha-config/wiki/Local-development-of-this-Extension)
 
 # Release Notes
 
-Read all the recent changes in the [GitHub releases section](https://github.com/jlusky/vscode-ha-config/releases)
+Read all the recent changes in the [GitHub releases section](https://github.com/blowndotnet/vscode-ha-config/releases)
 
 # Feedback / Ideas
 
-Create an [issue](https://github.com/jlusky/vscode-ha-config/issues/new/choose).
+Create an [issue](https://github.com/blowndotnet/vscode-ha-config/issues/new/choose).
 
 # Telemetry
 
