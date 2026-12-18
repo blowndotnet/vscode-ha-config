@@ -8,6 +8,8 @@ import {
   isSeq,
   Node,
   parseAllDocuments,
+  ScalarTag,
+  Tags,
   YAMLMap,
 } from "yaml";
 
@@ -45,6 +47,23 @@ const BLOCK_KEYS: Record<string, ConfigBlockKind> = {
 };
 
 /**
+ * YAML 1.1 reads a plain value such as 20:00:00 as a number of seconds (base 60). The yaml
+ * library does that for any first digit, but Home Assistant's loader (PyYAML) only when the
+ * first digit isn't 0: there 06:00:00 stays the text "06:00:00", which is why Home Assistant
+ * writes it without quotes. This makes the library's rule match PyYAML's.
+ */
+function homeAssistantTags(tags: Tags): Tags {
+  return tags.map((tag) =>
+    typeof tag === "object" &&
+    "test" in tag &&
+    tag.tag === "tag:yaml.org,2002:int" &&
+    tag.format === "TIME"
+      ? ({ ...tag, test: /^[-+]?[1-9][0-9_]*(?::[0-5]?[0-9])+$/ } as ScalarTag)
+      : tag,
+  );
+}
+
+/**
  * Finds the automations, scripts and trigger-based template entities in a YAML text, with
  * their triggers, conditions and actions, so Home Assistant can check them. Found by their
  * shape, wherever they are: a map with triggers (a list of items with a trigger or platform
@@ -58,7 +77,12 @@ const BLOCK_KEYS: Record<string, ConfigBlockKind> = {
 export function findConfigBlocks(text: string): ConfigBlockGroup[] {
   const groups: ConfigBlockGroup[] = [];
 
-  for (const document of parseAllDocuments(text, { uniqueKeys: false, merge: true, version: "1.1" })) {
+  for (const document of parseAllDocuments(text, {
+    uniqueKeys: false,
+    merge: true,
+    version: "1.1",
+    customTags: homeAssistantTags,
+  })) {
     if (!("contents" in document) || !document.contents) {
       continue;
     }
