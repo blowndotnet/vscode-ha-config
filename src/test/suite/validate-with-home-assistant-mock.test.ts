@@ -135,6 +135,29 @@ suite("Validate with Home Assistant", () => {
     ]);
   });
 
+  test("reads times as Home Assistant does: 06:00:00 is text, 20:00:00 is seconds", async () => {
+    // Issue #225: Home Assistant writes "before: 06:00:00" without quotes, and its loader
+    // (PyYAML) reads a time starting with 0 as text. Read as a number, it was "invalid".
+    const text = [
+      "- triggers:",
+      "    - trigger: homeassistant",
+      "      event: start",
+      "  conditions:",
+      "    - condition: time",
+      "      after: 20:00:00",
+      "      before: 06:00:00",
+      "    - condition: time",
+      "      after: 6:30",
+      "      before: 00:30",
+      "",
+    ].join("\n");
+    assert.deepEqual(await errors(text), []);
+    assert.deepEqual(requests[0].conditions, [
+      { condition: "time", after: 72000, before: "06:00:00" },
+      { condition: "time", after: 390, before: "00:30" },
+    ]);
+  });
+
   test("shows each error at its path", async () => {
     answer = async () => ({
       triggers: { valid: true, error: null, errors: [] },
