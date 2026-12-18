@@ -16,6 +16,8 @@ module.exports = defineConfig({
   label: 'Home Assistant Extension Tests',
   files: 'out/test/**/*.test.js',
   workspaceFolder: './test-workspace',
+  // Use the mock Home Assistant data, without a live instance
+  env: { HASS_DEV_MOCK: '1' },
   mocha: {
     ui: 'tdd',
     timeout: 20000,

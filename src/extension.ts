@@ -17,6 +17,7 @@ import { HomeAssistantStatusBar } from "./status/statusBar";
 import { callServiceAndReport } from "./commands/callService";
 import { registerReloadCommands } from "./commands/reloadCommands";
 import { claimHomeAssistantFilesWhenAvailable } from "./yamlExtension";
+import { isDevMockEnabled } from "./language-service/src/devMock";
 
 // Application Insights resource for this extension (owned by the blown publisher).
 // Connection strings are not secrets: they only allow sending data, and ship in every .vsix.
@@ -116,7 +117,6 @@ export async function activate(
             useSystemCertificates: config.get<boolean>("useSystemCertificates", true),
             validateWithHomeAssistant: config.get<boolean>("validateWithHomeAssistant", true),
             autoRenderTemplates: config.get<boolean>("autoRenderTemplates", true),
-            devMockConnection: !!config.get<boolean>("devMockConnection"),
           }
         };
       } catch (error) {
@@ -160,9 +160,8 @@ export async function activate(
   // Register all notification handlers and add them to subscriptions to prevent memory leaks
   context.subscriptions.push(
     client.onNotification("no-config", async (): Promise<void> => {
-      const config = vscode.workspace.getConfiguration("vscode-ha-config");
-      if (config.get<boolean>("devMockConnection")) {
-        console.log("'no-config' notification ignored because devMockConnection is enabled.");
+      if (isDevMockEnabled()) {
+        console.log("'no-config' notification ignored because HASS_DEV_MOCK is set.");
         return;
       }
       if (await AuthManager.hasCredentials(context)) {

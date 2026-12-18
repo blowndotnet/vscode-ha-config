@@ -49,11 +49,6 @@ connection.onInitialize(async (params) => {
     // copied into HASS_TOKEN / HASS_SERVER: those are only for real environment credentials,
     // so clearing the credentials later can't bring these back.
     configurationService.updateConfiguration({ settings: { "vscode-ha-config": haConfig } });
-
-    if (haConfig.devMockConnection) {
-      console.log("Dev mock connection enabled via initialization options");
-      process.env.HASS_DEV_MOCK = "1";
-    }
   } else {
     console.log("No Home Assistant configuration in initialization options");
   }

@@ -1,5 +1,6 @@
 import { DidChangeConfigurationParams } from "vscode-languageserver-protocol";
 import * as vscodeUri from "vscode-uri";
+import { isDevMockEnabled } from "./devMock";
 
 export interface IConfigurationService {
   isConfigured: boolean;
@@ -12,7 +13,7 @@ export interface IConfigurationService {
   useSystemCertificates: boolean;
   /** Have the connected Home Assistant check automations and scripts */
   validateWithHomeAssistant: boolean;
-  /** Use static mock HA registries for local Extension Host testing. */
+  /** Use static mock HA registries for development and CI. Set only by HASS_DEV_MOCK. */
   devMockConnection: boolean;
   updateConfiguration(config: DidChangeConfigurationParams): void;
 }
@@ -25,7 +26,6 @@ export interface HomeAssistantConfiguration {
   autoRenderTemplates: boolean;
   useSystemCertificates?: boolean;
   validateWithHomeAssistant?: boolean;
-  devMockConnection?: boolean;
 }
 
 export class ConfigurationService implements IConfigurationService {
@@ -65,7 +65,6 @@ export class ConfigurationService implements IConfigurationService {
     const prevIgnoreCertificates = this.ignoreCertificates;
     const prevDisableAutomaticFileAssociation = this.disableAutomaticFileAssociation;
     const prevAutoRenderTemplates = this.autoRenderTemplates;
-    const prevDevMockConnection = this.devMockConnection;
 
     // Get the Home Assistant configuration section
     const incoming = config.settings[
@@ -102,9 +101,6 @@ export class ConfigurationService implements IConfigurationService {
       if (incoming.validateWithHomeAssistant !== undefined) {
         this.validateWithHomeAssistant = !!incoming.validateWithHomeAssistant;
       }
-      if (incoming.devMockConnection !== undefined) {
-        this.devMockConnection = !!incoming.devMockConnection;
-      }
     } else {
       console.warn("Received invalid or empty configuration object");
     }
@@ -140,10 +136,6 @@ export class ConfigurationService implements IConfigurationService {
       console.log(`Auto render templates setting changed: ${prevAutoRenderTemplates} -> ${this.autoRenderTemplates}`);
     }
 
-    if (this.devMockConnection !== prevDevMockConnection) {
-      console.log(`Dev mock connection setting changed: ${prevDevMockConnection} -> ${this.devMockConnection}`);
-    }
-
     console.log(`Configuration status after update: ${this.isConfigured ? "Configured" : "Not Configured"}`);
   };
 
@@ -157,18 +149,13 @@ export class ConfigurationService implements IConfigurationService {
     const envHassToken = process.env.HASS_TOKEN;
     const envSupervisorToken = process.env.SUPERVISOR_TOKEN;
     
-    const envDevMock = process.env.HASS_DEV_MOCK;
+    this.devMockConnection = isDevMockEnabled();
 
     console.log("Checking environment variables for configuration:");
     console.log(`- HASS_SERVER: ${envHassServer ? "Present" : "Not present"}`);
     console.log(`- HASS_TOKEN: ${envHassToken ? "Present" : "Not present"}`);
     console.log(`- SUPERVISOR_TOKEN: ${envSupervisorToken ? "Present" : "Not present"}`);
-    console.log(`- HASS_DEV_MOCK: ${envDevMock ? "Present" : "Not present"}`);
-
-    if (envDevMock === "1" || envDevMock === "true") {
-      this.devMockConnection = true;
-      console.log("Dev mock connection enabled via HASS_DEV_MOCK env var");
-    }
+    console.log(`- HASS_DEV_MOCK: ${this.devMockConnection ? "Enabled" : "Not enabled"}`);
 
     // Once the client has sent a URL and token, they're the pair to use: the client already
     // considered the environment when choosing them. Filling in a missing half from here could
