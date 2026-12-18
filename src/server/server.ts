@@ -244,8 +244,8 @@ connection.onInitialize(async (params) => {
 
   connection.onRequest<ServiceCallResult, unknown>(
     "callService",
-    (args: { domain: string; service: string; serviceData?: any }) =>
-      haConnection.callService(args.domain, args.service, args.serviceData),
+    (args: { domain: string; service: string; serviceData?: any; instance?: string }) =>
+      haConnection.callService(args.domain, args.service, args.serviceData, args.instance),
   );
 
   connection.onRequest<ReloadActionsResult, unknown>("getReloadActions", () =>

@@ -84,18 +84,17 @@ suite("Reload menu", () => {
 
     async function withConnection<T>(
       answer: (request: http.IncomingMessage, response: http.ServerResponse) => void,
-      run: (connection: HaConnection) => Promise<T>,
+      run: (connection: HaConnection, configuration: { url: string }) => Promise<T>,
     ): Promise<T> {
       const server = http.createServer(answer);
       await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
       try {
-        return await run(
-          new HaConnection({
-            isConfigured: true,
-            token: "secret-token",
-            url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
-          } as any),
-        );
+        const configuration = {
+          isConfigured: true,
+          token: "secret-token",
+          url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
+        };
+        return await run(new HaConnection(configuration as any), configuration);
       } finally {
         await new Promise((resolve) => server.close(resolve));
       }
@@ -113,11 +112,59 @@ suite("Reload menu", () => {
         : json(response, 400, { message: "Invalid config" });
 
     test("asks Home Assistant for its reload actions", async () => {
-      const result = await withConnection((request, response) => {
-        assert.equal(request.url, "/api/services");
-        json(response, 200, services);
-      }, (connection) => connection.getReloadActions());
-      assert.deepEqual(result, { success: true, actions: findReloadActions(services) });
+      let url = "";
+      const result = await withConnection(
+        (request, response) => {
+          assert.equal(request.url, "/api/services");
+          json(response, 200, services);
+        },
+        (connection, configuration) => {
+          url = configuration.url;
+          return connection.getReloadActions();
+        },
+      );
+      assert.deepEqual(result, { success: true, actions: findReloadActions(services), instance: url });
+    });
+
+    // Granting workspace trust or changing the URL can move the server to another Home Assistant
+    // while the menu is open: an action listed by one instance mustn't be called on another
+    test("calls an action only on the instance that listed it", async () => {
+      let posts = 0;
+      const answer = (request: http.IncomingMessage, response: http.ServerResponse): void => {
+        if (request.method === "POST") {
+          posts += 1;
+        }
+        json(response, 200, request.method === "GET" ? services : []);
+      };
+      await withConnection(answer, async (connection, configuration) => {
+        const list: any = await connection.getReloadActions();
+
+        const same = await connection.callService("mqtt", "reload", undefined, list.instance);
+        assert.deepEqual(same, { success: true });
+
+        configuration.url = "http://other-instance.invalid:8123";
+        const moved: any = await connection.callService("mqtt", "reload", undefined, list.instance);
+        assert.equal(moved.success, false);
+        assert.equal(moved.instanceChanged, true);
+        assert.equal(moved.connectionLost, false);
+        assert.equal(posts, 1);
+      });
+    });
+
+    test("doesn't list actions from an instance it left while asking", async () => {
+      let configuration: { url: string } | undefined;
+      const result: any = await withConnection(
+        (_request, response) => {
+          configuration!.url = "http://other-instance.invalid:8123";
+          json(response, 200, services);
+        },
+        (connection, config) => {
+          configuration = config;
+          return connection.getReloadActions();
+        },
+      );
+      assert.equal(result.success, false);
+      assert.match(result.error, /another Home Assistant instance/);
     });
 
     test("says why it can't get them, without the token", async () => {
@@ -201,13 +248,23 @@ suite("Reload menu", () => {
     let shown: string[];
     let picks: string[] | undefined;
     let calls: string[];
+    let instances: unknown[];
+    // The button an error message is answered with
+    let answer: string | undefined;
 
     setup(() => {
       shown = [];
       picks = undefined;
       calls = [];
+      instances = [];
+      answer = undefined;
       window.showInformationMessage = async (text: string): Promise<void> => void shown.push(`info: ${text}`);
-      window.showErrorMessage = async (text: string): Promise<void> => void shown.push(`error: ${text}`);
+      window.showErrorMessage = async (text: string, ...buttons: string[]) => {
+        shown.push(`error: ${text}${buttons.length ? ` [${buttons.join(", ")}]` : ""}`);
+        const chosen = answer;
+        answer = undefined;
+        return chosen;
+      };
       // Chooses MQTT
       window.showQuickPick = async (items: any[]) => {
         picks = items.map(({ description }) => description);
@@ -220,15 +277,24 @@ suite("Reload menu", () => {
       Object.assign(window, original);
     });
 
+    const instance = "http://listing-instance.invalid:8123";
+    // callResult: the answer to each call, or a function giving the answer to the call made nth
     const client = (callResult: any, listResult?: any): RequestSender => ({
       sendRequest: async (method: string, params?: any): Promise<any> => {
         if (method === "getReloadActions") {
-          return listResult ?? { success: true, actions: findReloadActions(services) };
+          return listResult ?? { success: true, actions: findReloadActions(services), instance };
         }
         calls.push(`${params.domain}.${params.service}`);
-        return callResult;
+        instances.push(params.instance);
+        return typeof callResult === "function" ? callResult(calls.length) : callResult;
       },
     });
+    const moved = {
+      success: false,
+      error: "The connection moved to another Home Assistant instance after the list of actions was fetched",
+      connectionLost: false,
+      instanceChanged: true,
+    };
     const failure = { success: false, error: "Boom", connectionLost: false };
 
     test("the menu calls the action chosen and says it worked", async () => {
@@ -237,6 +303,30 @@ suite("Reload menu", () => {
       assert.ok(!picks?.includes("filter.reload"));
       assert.deepEqual(calls, ["mqtt.reload"]);
       assert.deepEqual(shown, ["info: Home Assistant service mqtt.reload called!"]);
+    });
+
+    test("the menu's call is for the instance that listed the actions", async () => {
+      await showReloadIntegrations(client({ success: true }));
+      assert.deepEqual(instances, [instance]);
+    });
+
+    test("a call refused for another instance offers the list again", async () => {
+      // The first call is refused, the one from the list shown again works
+      answer = "Show the list again";
+      await showReloadIntegrations(client((n: number) => (n === 1 ? moved : { success: true })));
+      assert.deepEqual(calls, ["mqtt.reload", "mqtt.reload"]);
+      assert.deepEqual(shown, [
+        "error: Home Assistant service mqtt.reload wasn't called: the connection moved to another Home Assistant instance after the list of actions was fetched. [Show the list again]",
+        "info: Home Assistant service mqtt.reload called!",
+      ]);
+    });
+
+    test("inputs refused for another instance offer to try again", async () => {
+      await reloadInputs(client(moved));
+      assert.deepEqual(instances, [instance, instance]);
+      assert.deepEqual(shown, [
+        "error: Not all Home Assistant inputs were reloaded: the connection moved to another Home Assistant instance after the list of actions was fetched. [Try again]",
+      ]);
     });
 
     test("a failure is shown once, and not as called", async () => {

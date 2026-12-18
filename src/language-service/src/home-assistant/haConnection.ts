@@ -33,6 +33,7 @@ import {
 import {
   DomainServices,
   findReloadActions,
+  INSTANCE_CHANGED,
   ReloadActionsResult,
   ServiceCallResult,
 } from "./reloadActions";
@@ -1739,21 +1740,46 @@ export class HaConnection implements IHaConnection {
     if (!this.configurationService.isConfigured) {
       return { success: false, error: "The connection to Home Assistant isn't set up" };
     }
+    // Which Home Assistant the actions come from, so a call can be made only on that one
+    const instance = this.instance();
     try {
-      return { success: true, actions: findReloadActions(await this.fetchServices()) };
+      const actions = findReloadActions(await this.fetchServices());
+      if (this.instance() !== instance) {
+        return { success: false, error: INSTANCE_CHANGED };
+      }
+      return { success: true, actions, instance };
     } catch (error) {
       console.log(`Getting the reload actions failed: ${describeRequestError(error)}`);
       return { success: false, error: describeFailure(error) };
     }
   }
 
-  /** Calls a service, and says how it went. The caller shows a failure: here it's only logged */
+  /** Identifies the Home Assistant the server connects to now */
+  private instance(): string {
+    return this.configurationService.url ?? "";
+  }
+
+  /**
+   * Calls a service, and says how it went. The caller shows a failure: here it's only logged.
+   * With an instance (from getReloadActions), the call is made only if the server still connects
+   * to that Home Assistant.
+   */
   public callService = async (
     domain: string,
     service: string,
 
     serviceData: any,
+    instance?: string,
   ): Promise<ServiceCallResult> => {
+    if (instance !== undefined && instance !== this.instance()) {
+      console.log(`Service call ${domain}.${service} not made: the Home Assistant instance changed`);
+      return {
+        success: false,
+        error: INSTANCE_CHANGED,
+        connectionLost: false,
+        instanceChanged: true,
+      };
+    }
     if (this.configurationService.devMockConnection) {
       console.log(
         `Dev mock callService ${domain}.${service}`,
