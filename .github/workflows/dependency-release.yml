@@ -30,7 +30,7 @@ permissions:
 jobs:
   release:
     name: Release dependency updates
-    if: github.repository == 'jlusky/vscode-ha-config'
+    if: github.repository == 'blowndotnet/vscode-ha-config'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -45,7 +45,9 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       REPO: ${{ github.repository }}
-      OWNER: ${{ github.repository_owner }}
+      # Who the issue is assigned to. Not the repository owner: that's an organization, which
+      # can't be assigned to an issue
+      ASSIGNEE: jlusky
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
       # A scheduled run has no inputs, so it always releases
       DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
@@ -215,7 +217,7 @@ jobs:
             echo "Updated #$issue"
           else
             gh issue create --repo "$REPO" --title "Dependency updates are waiting for a release" \
-              --label dependency-release --assignee "$OWNER" --body-file issue.md
+              --label dependency-release --assignee "$ASSIGNEE" --body-file issue.md
           fi
 
       # Runs after a successful dependency release, or when nothing is waiting any more
