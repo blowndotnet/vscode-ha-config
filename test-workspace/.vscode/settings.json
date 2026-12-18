@@ -1,6 +1,5 @@
 {
     "files.associations": {
         "*.yaml": "home-assistant"
-    },
-    "vscode-ha-config.devMockConnection": true
+    }
 }

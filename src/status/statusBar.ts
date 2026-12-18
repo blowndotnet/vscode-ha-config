@@ -1,6 +1,7 @@
 import * as vscode from "vscode";
 import { AuthManager } from "../auth/manager";
 import { testHomeAssistantConnection } from "../auth/debug";
+import { isDevMockEnabled } from "../language-service/src/devMock";
 
 /**
  * Status bar item for showing Home Assistant connection status
@@ -55,9 +56,7 @@ export class HomeAssistantStatusBar {
     try {
       this.checkInProgress = true;
       
-      // Get config to check if we should ignore certificates / use mock mode
-      const config = vscode.workspace.getConfiguration("vscode-ha-config");
-      if (config.get<boolean>("devMockConnection")) {
+      if (isDevMockEnabled()) {
         this.instanceName = "Dev Mock HA";
         this.updateStatus("connected");
         return;
@@ -74,6 +73,7 @@ export class HomeAssistantStatusBar {
         return;
       }
 
+      const config = vscode.workspace.getConfiguration("vscode-ha-config");
       const ignoreCertificates = !!config.get<boolean>("ignoreCertificates");
       
       // Test connection to Home Assistant
