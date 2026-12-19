@@ -20,7 +20,10 @@ This is a fork of [Home Assistant Config Helper](https://github.com/keesschollaa
 It's published as a separate extension, `blown.vscode-ha-config`, and doesn't update the original. If you're switching from the original:
 
 - Uninstall or disable `keesschollaart.vscode-home-assistant` first. With both enabled you get every warning and completion twice.
-- Settings and commands start with `vscode-ha-config.` instead of `vscode-home-assistant.`, and settings from the original aren't read, so set them again. The `HASS_SERVER`, `HASS_TOKEN` and `SUPERVISOR_TOKEN` environment variables work as before.
+- Settings and commands start with `vscode-ha-config.` instead of `vscode-home-assistant.`. The first time it runs, HA Config copies `ignoreCertificates`, `disableAutomaticFileAssociation` and `autoRenderTemplates` from your user settings, unless you've already set the new ones. Your old settings stay as they are.
+- Enter your Home Assistant URL and token again, as described in [Getting started](#getting-started). The original keeps them where other extensions can't read them.
+- Rename the original's settings in workspace settings, and its commands in `keybindings.json`, yourself. HA Config warns you once if it finds settings it couldn't move.
+- The `HASS_SERVER`, `HASS_TOKEN` and `SUPERVISOR_TOKEN` environment variables work as before.
 
 # Getting started
 
