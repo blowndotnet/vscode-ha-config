@@ -1,18 +1,30 @@
-import { isMap, isScalar, parseAllDocuments, visit } from "yaml";
+import { Document, isAlias, isMap, isScalar, isSeq, Node, parseAllDocuments, visit, YAMLMap } from "yaml";
 
 // Names Home Assistant gives templates itself, depending on where the template is
 const RUNTIME_NAMES = ["trigger", "this", "wait", "repeat", "value", "value_json"];
 // Keys whose own keys are names that templates can use: variables, and a script's fields
 const NAME_MAP_KEYS = new Set(["variables", "trigger_variables", "fields"]);
+// Keys that show the whole file is one automation, script, blueprint or triggered template block
+const SINGLE_BLOCK_KEYS = [
+  ...NAME_MAP_KEYS, "blueprint", "use_blueprint", "sequence",
+  "trigger", "triggers", "condition", "conditions", "action", "actions",
+];
+// The entities a block of the template integration can have
+const TEMPLATE_ENTITY_KEYS = [
+  "alarm_control_panel", "binary_sensor", "button", "cover", "device_tracker", "event", "fan", "image",
+  "light", "lock", "number", "select", "sensor", "switch", "update", "vacuum", "weather",
+];
 
 /**
  * The names a template uses that only have a value while the automation or script runs: the
  * ones Home Assistant gives it (trigger, repeat ...), and the variables, script fields and
- * response variables the document defines. Rendered on its own, the template doesn't have them.
+ * response variables its block defines. Rendered on its own, the template doesn't have them.
+ * The block is the automation, script or template block at the offset. The names of the whole
+ * document count if there's no offset, or no block is found there.
  */
-export function runtimeNamesInTemplate(template: string, documentText: string): string[] {
+export function runtimeNamesInTemplate(template: string, documentText: string, offset?: number): string[] {
   const used = namesInTemplate(template);
-  const runtime = new Set([...RUNTIME_NAMES, ...namesInDocument(documentText)]);
+  const runtime = new Set([...RUNTIME_NAMES, ...definedNames(documentText, offset)]);
   return [...used].filter((name) => runtime.has(name));
 }
 
@@ -134,33 +146,176 @@ function namesInTemplate(template: string): Set<string> {
   return names;
 }
 
-/** The names a YAML text defines for its templates */
-function namesInDocument(text: string): Set<string> {
+/** The names a YAML text defines for the template at an offset, or for all its templates */
+function definedNames(text: string, offset?: number): Set<string> {
   const names = new Set<string>();
-  for (const document of parseAllDocuments(text, { uniqueKeys: false })) {
-    if (!("contents" in document)) {
-      continue;
+  const documents = parseAllDocuments(text, { uniqueKeys: false });
+  if (!Array.isArray(documents)) {
+    return names; // An empty text
+  }
+  if (offset !== undefined) {
+    const document = documents.find(({ range }) => offset >= range[0] && offset <= range[2]);
+    // With a syntax error, the blocks may not be what they look like
+    const block = document?.errors.length === 0 ? findBlock(pathTo(document.contents, offset)) : undefined;
+    if (document && block) {
+      collectNames(block.node, document, names);
+      if (block.scriptName !== undefined) {
+        collectPassedNames(block.scriptName, document, names);
+      }
+      return names;
     }
-    visit(document, {
-      Pair(_, pair) {
-        if (!isScalar(pair.key) || typeof pair.key.value !== "string") {
-          return;
-        }
-        if (NAME_MAP_KEYS.has(pair.key.value) && isMap(pair.value)) {
-          for (const { key } of pair.value.items) {
-            if (isScalar(key) && typeof key.value === "string") {
-              names.add(key.value);
-            }
-          }
-        } else if (
-          pair.key.value === "response_variable" &&
-          isScalar(pair.value) &&
-          typeof pair.value.value === "string"
-        ) {
-          names.add(pair.value.value);
-        }
-      },
-    });
+  }
+  for (const document of documents) {
+    collectNames(document.contents, document, names);
   }
   return names;
+}
+
+/** A node on the way to an offset, with its key if it's in a map */
+interface PathStep {
+  key?: string;
+  node: Node;
+}
+
+/** The nodes around an offset, outermost first */
+function pathTo(root: Node | null, offset: number): PathStep[] {
+  const path: PathStep[] = [];
+  const isBefore = (node: unknown) => ((node as Node | null)?.range?.[0] ?? Infinity) <= offset;
+  let step: PathStep | undefined = root ? { node: root } : undefined;
+  while (step && isBefore(step.node) && offset <= (step.node.range?.[2] ?? -1)) {
+    path.push(step);
+    const node: Node = step.node;
+    step = undefined;
+    if (isMap(node)) {
+      const pair = node.items.filter(({ key }) => isBefore(key)).at(-1);
+      if (pair?.value) {
+        step = { key: isScalar(pair.key) ? String(pair.key.value) : undefined, node: pair.value as Node };
+      }
+    } else if (isSeq(node)) {
+      const item = node.items.filter(isBefore).at(-1);
+      step = item ? { node: item as Node } : undefined;
+    }
+  }
+  return path;
+}
+
+/**
+ * The automation, script or template block a path goes through. Undefined if the file is a
+ * single one, or if it's not sure where the block starts.
+ */
+function findBlock(path: PathStep[]): { node: Node; scriptName?: string } | undefined {
+  // What has an anchor can also be used in other blocks, with their names
+  if (path.length < 2 || path.some(({ node }) => "anchor" in node && node.anchor)) {
+    return undefined;
+  }
+  const [{ node: root }, first] = path;
+  if (isSeq(root)) {
+    // automations.yaml or a list of template blocks, but not a list of actions: those share names
+    return isAutomation(first.node) || isTemplateBlock(first.node) ? first : undefined;
+  }
+  if (!isMap(root) || SINGLE_BLOCK_KEYS.some((key) => root.has(key))) {
+    return undefined;
+  }
+  if (isScript(first.node)) {
+    return { node: first.node, scriptName: first.key }; // scripts.yaml
+  }
+  // The integration's key is at the top of configuration.yaml or a package, or in a named package
+  const depth = first.key === "homeassistant" && path[2]?.key === "packages" ? 4 : 1;
+  for (const index of depth === 4 ? [4] : [1, 2]) {
+    // It can have a label: "automation kitchen"
+    const integration = /^(automation|script|template)(?: .*)?$/.exec(path[index]?.key ?? "")?.[1];
+    if (integration === undefined) {
+      continue;
+    }
+    const { node } = path[index];
+    const inner: PathStep | undefined = path[index + 1];
+    if (integration === "script") {
+      return isMap(node) && inner ? { node: inner.node, scriptName: inner.key } : undefined;
+    }
+    return isSeq(node) ? inner : { node };
+  }
+  return undefined;
+}
+
+function isScript(node: Node): boolean {
+  return isMap(node) && (node.has("sequence") || node.has("use_blueprint"));
+}
+
+function isAutomation(node: Node): boolean {
+  // Not a step of a list of actions, which has the name of its action: "action: light.turn_on"
+  return isMap(node) && (node.has("actions") || node.has("use_blueprint") || hasContent(node, "action"));
+}
+
+function isTemplateBlock(node: Node): boolean {
+  return isMap(node) && TEMPLATE_ENTITY_KEYS.some((key) => hasContent(node, key));
+}
+
+/** Whether a key has a map or a list, here or in an included file */
+function hasContent(map: YAMLMap, key: string): boolean {
+  const value = map.get(key, true) as Node | undefined;
+  return isMap(value) || isSeq(value) || (isScalar(value) && !!value.tag?.startsWith("!include"));
+}
+
+/** Adds the names a node defines for its templates, also where it uses an anchor from elsewhere */
+function collectNames(root: Node | null, document: Document, names: Set<string>, seen = new Set<Node>()): void {
+  if (!root || seen.has(root)) {
+    return;
+  }
+  seen.add(root);
+  visit(root, {
+    Alias(_, alias) {
+      collectNames(alias.resolve(document) ?? null, document, names, seen);
+    },
+    Pair(_, pair) {
+      if (!isScalar(pair.key) || typeof pair.key.value !== "string") {
+        return;
+      }
+      if (NAME_MAP_KEYS.has(pair.key.value)) {
+        collectKeys(pair.value, document, names);
+      } else if (pair.key.value === "response_variable") {
+        const value = isAlias(pair.value) ? pair.value.resolve(document) : pair.value;
+        if (isScalar(value) && typeof value.value === "string") {
+          names.add(value.value);
+        }
+      }
+    },
+  });
+}
+
+/** Adds the keys of a map, with those it merges from others (<<: *anchor) */
+function collectKeys(value: unknown, document: Document, names: Set<string>, seen = new Set<Node>()): void {
+  const map = isAlias(value) ? value.resolve(document) : value;
+  if (!isMap(map) || seen.has(map)) {
+    return;
+  }
+  seen.add(map);
+  for (const { key, value: item } of map.items) {
+    if (isScalar(key) && key.value === "<<") {
+      for (const merged of isSeq(item) ? item.items : [item]) {
+        collectKeys(merged, document, names, seen);
+      }
+    } else if (isScalar(key) && typeof key.value === "string") {
+      names.add(key.value);
+    }
+  }
+}
+
+/** Adds the variables that script.turn_on and script.toggle anywhere in the document give a script */
+function collectPassedNames(scriptName: string, document: Document, names: Set<string>): void {
+  visit(document, {
+    Map(_, map) {
+      if (!/^script\.(?:turn_on|toggle)$/.test(String(map.get("action") ?? map.get("service")))) {
+        return;
+      }
+      let isCalled = false;
+      visit(map, {
+        Scalar(_key, { value }) {
+          isCalled ||= String(value).split(/\s*,\s*/).includes(`script.${scriptName}`);
+        },
+      });
+      if (isCalled) {
+        collectNames(map, document, names);
+      }
+    },
+  });
 }

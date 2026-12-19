@@ -1179,7 +1179,7 @@ export class HomeAssistantLanguageService {
       }
       
       // Render the template
-      const renderedValue = await this.renderTemplate(templateValue, text);
+      const renderedValue = await this.renderTemplate(templateValue, text, document.offsetAt(position));
       if (renderedValue === null) {
         return null;
       }
@@ -1223,11 +1223,11 @@ export class HomeAssistantLanguageService {
     return value.includes("{{") && value.includes("}}");
   }
 
-  private async renderTemplate(template: string, documentText: string): Promise<string | null> {
+  private async renderTemplate(template: string, documentText: string, offset: number): Promise<string | null> {
     try {
       // Home Assistant logs an error for a template it renders without its variables, so don't
-      // ask it. Before the cache: in another file the same template may have all it needs
-      const runtimeNames = runtimeNamesInTemplate(template, documentText);
+      // ask it. Before the cache: in another block the same template may have all it needs
+      const runtimeNames = runtimeNamesInTemplate(template, documentText, offset);
       if (runtimeNames.length > 0) {
         return (
           `This template can't be previewed here. It uses ${runtimeNames.join(", ")}, ` +
