@@ -206,6 +206,7 @@ suite("Settings of the original extension", () => {
     assert.deepEqual(host.warnings[0].buttons, ["Show Details"]);
     assert.match(host.details, /vscode-home-assistant\.ignoreCertificates -> vscode-ha-config\.ignoreCertificates/);
     assert.match(host.details, /out of Git/);
+    assert.match(host.details, /belong to the same Home Assistant/);
     assert.ok(!host.details.includes("autoRenderTemplates"), "its new setting is there already");
     assert.ok(!host.details.includes(token));
   });
@@ -216,7 +217,43 @@ suite("Settings of the original extension", () => {
       { answer: "Show Details", folders: ["garage"] },
     );
     await migrate(host);
-    assert.match(host.details, /the folder garage/);
+    assert.match(host.details, /Move these from the settings of the folder garage to the workspace settings/);
+    assert.ok(!host.details.includes("Rename these"));
+  });
+
+  test("doesn't turn off the certificate checks of a connection set up in this extension", async () => {
+    const host = hostWith(
+      {
+        globalValue: {
+          [`${OLD}.ignoreCertificates`]: true,
+          [`${OLD}.autoRenderTemplates`]: false,
+        },
+      },
+      { answer: "Show Details" },
+    );
+    await migrate(host, contextWith({ "home-assistant.url": url, "home-assistant.token": token }));
+    assert.equal(host.settings.globalValue?.[`${NEW}.ignoreCertificates`], undefined);
+    assert.equal(host.settings.globalValue?.[`${NEW}.autoRenderTemplates`], false);
+    assert.match(host.details, /already set up a connection/);
+  });
+
+  test("ignores certificate errors as before for a connection from the environment", async () => {
+    process.env.HASS_SERVER = url;
+    process.env.HASS_TOKEN = token;
+    const host = hostWith({ globalValue: { [`${OLD}.ignoreCertificates`]: true } });
+    await migrate(host);
+    assert.equal(host.settings.globalValue?.[`${NEW}.ignoreCertificates`], true);
+    assert.deepEqual(host.warnings, []);
+  });
+
+  test("still warns when VS Code can't save that it ran", async () => {
+    const host = hostWith({ workspaceValue: { [`${OLD}.autoRenderTemplates`]: false } });
+    const context = contextWith();
+    context.globalState.update = async (): Promise<void> => {
+      throw new Error("storage is full");
+    };
+    await assert.rejects(migrate(host, context), /storage is full/);
+    assert.equal(host.warnings.length, 1);
   });
 
   test("says which settings couldn't be written", async () => {

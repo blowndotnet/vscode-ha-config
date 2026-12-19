@@ -60,8 +60,9 @@ interface Unmigrated {
  * removed the new setting.
  *
  * Copies the user settings that mean the same in both extensions, unless the new one is set.
- * Warns about what it can't copy: the URL and token, and anything in workspace settings. The old
- * settings are never changed.
+ * Warns about what it doesn't copy: the URL and token, ignoreCertificates if the user already has
+ * a connection of their own here, and anything in workspace settings. The old settings are never
+ * changed.
  * @returns true if the warning asks the user to set up the connection
  */
 export async function migrateOldExtensionSettings(
@@ -70,9 +71,17 @@ export async function migrateOldExtensionSettings(
 ): Promise<boolean> {
   const unmigrated: Unmigrated[] = [];
   let connection: Unmigrated | undefined;
+  const checkUser = !context.globalState.get<boolean>(USER_DONE_KEY);
+  const checkWorkspace = !context.workspaceState.get<boolean>(WORKSPACE_DONE_KEY);
 
-  if (!context.globalState.get<boolean>(USER_DONE_KEY)) {
-    const failed = await copyUserSettings(host);
+  if (checkUser) {
+    const { failed, keptCertificateChecks } = await copyUserSettings(
+      host,
+      await hasNewConnection(context as vscode.ExtensionContext),
+    );
+    if (keptCertificateChecks) {
+      unmigrated.push(CERTIFICATE_CHECKS_KEPT);
+    }
     if (failed.length > 0) {
       unmigrated.push(describeFailedCopies(failed));
     }
@@ -80,31 +89,65 @@ export async function migrateOldExtensionSettings(
     if (connection) {
       unmigrated.unshift(connection);
     }
-    await context.globalState.update(USER_DONE_KEY, true);
   }
 
-  if (!context.workspaceState.get<boolean>(WORKSPACE_DONE_KEY)) {
+  if (checkWorkspace) {
     const workspaceSettings = findWorkspaceSettings(host);
     if (workspaceSettings) {
       unmigrated.push(workspaceSettings);
     }
-    await context.workspaceState.update(WORKSPACE_DONE_KEY, true);
   }
 
   if (unmigrated.length > 0) {
     // Not awaited: it only resolves when the user answers it
     void warn(host, unmigrated, connection !== undefined);
   }
+  // Only now: if this is interrupted before the user is told, it runs again at the next start
+  if (checkUser) {
+    await context.globalState.update(USER_DONE_KEY, true);
+  }
+  if (checkWorkspace) {
+    await context.workspaceState.update(WORKSPACE_DONE_KEY, true);
+  }
   return connection !== undefined;
 }
 
-/** Copies the user settings, and returns the names of those that couldn't be written */
-async function copyUserSettings(host: MigrationHost): Promise<string[]> {
+/**
+ * Whether the user or this workspace has set up a connection in this extension. One from the
+ * environment doesn't count: the original extension used the same one.
+ */
+async function hasNewConnection(context: vscode.ExtensionContext): Promise<boolean> {
+  for (const kind of ["url", "token"] as const) {
+    if (
+      AuthManager.getWorkspaceSetting(kind) ||
+      AuthManager.getUserSetting(kind) ||
+      (await AuthManager.getSecret(context, kind))
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Copies the user settings. Returns the names of those that couldn't be written, and whether
+ * ignoreCertificates was left out because it would turn off the checks of a connection the user
+ * set up without it.
+ */
+async function copyUserSettings(
+  host: MigrationHost,
+  hasConnection: boolean,
+): Promise<{ failed: string[]; keptCertificateChecks: boolean }> {
   const failed: string[] = [];
+  let keptCertificateChecks = false;
   for (const name of COPIED_SETTINGS) {
     const value = host.getConfiguration(OLD_SECTION).inspect(name)?.globalValue;
     const config = host.getConfiguration(NEW_SECTION);
     if (typeof value !== "boolean" || config.inspect(name)?.globalValue !== undefined) {
+      continue;
+    }
+    if (name === "ignoreCertificates" && value && hasConnection) {
+      keptCertificateChecks = true;
       continue;
     }
     try {
@@ -115,8 +158,20 @@ async function copyUserSettings(host: MigrationHost): Promise<string[]> {
       failed.push(name);
     }
   }
-  return failed;
+  return { failed, keptCertificateChecks };
 }
+
+const CERTIFICATE_CHECKS_KEPT: Unmigrated = {
+  summary: "The setting to ignore certificate errors wasn't copied.",
+  details: [
+    "CERTIFICATE ERRORS",
+    "",
+    `Your user settings have ${OLD_SECTION}.ignoreCertificates turned on. It wasn't copied because you've already set up a connection in HA Config, and it would turn off that connection's certificate checks.`,
+    "",
+    "What to do: nothing, if HA Config connects. If it reports a certificate problem and you trust that Home Assistant, add this to your user settings.json:",
+    `    "${NEW_SECTION}.ignoreCertificates": true`,
+  ],
+};
 
 function describeFailedCopies(names: string[]): Unmigrated {
   return {
@@ -188,17 +243,20 @@ async function findConnection(
   };
 }
 
-/** The old settings in workspace and folder settings that have no new equivalent next to them */
+/**
+ * The old settings in workspace and folder settings whose new equivalent isn't in the workspace
+ * settings. The new ones have no effect in the settings of a multi-root workspace's folder.
+ */
 function findWorkspaceSettings(host: MigrationHost): Unmigrated | undefined {
   const names = [...COPIED_SETTINGS, ...CREDENTIAL_SETTINGS];
   const isLeft = (name: string, level: "workspaceValue" | "workspaceFolderValue", scope?: vscode.Uri) =>
     host.getConfiguration(OLD_SECTION, scope).inspect(name)?.[level] !== undefined &&
-    host.getConfiguration(NEW_SECTION, scope).inspect(name)?.[level] === undefined;
+    host.getConfiguration(NEW_SECTION, scope).inspect(name)?.workspaceValue === undefined;
 
   const places = [
-    { label: "the workspace settings", names: names.filter((name) => isLeft(name, "workspaceValue")) },
+    { action: "Rename these in the workspace settings:", names: names.filter((name) => isLeft(name, "workspaceValue")) },
     ...host.rootFolders().map((folder) => ({
-      label: `the settings of the folder ${folder.name}`,
+      action: `Move these from the settings of the folder ${folder.name} to the workspace settings (the .code-workspace file), with their new names. HA Config doesn't read them from a folder's settings:`,
       names: names.filter((name) => isLeft(name, "workspaceFolderValue", folder.uri)),
     })),
   ].filter((place) => place.names.length > 0);
@@ -212,11 +270,11 @@ function findWorkspaceSettings(host: MigrationHost): Unmigrated | undefined {
     "This workspace still has settings of the original extension, which HA Config doesn't read. They aren't changed for you because workspace settings are often shared, for example in Git.",
     "",
     "What to do:",
-    ...places.flatMap((place) => [`  Rename these in ${place.label}:`, ...place.names.map(renameLine)]),
+    ...places.flatMap((place) => [`  ${place.action}`, ...place.names.map(renameLine)]),
   ];
   if (places.some((place) => place.names.some((name) => CREDENTIAL_SETTINGS.includes(name)))) {
     details.push(
-      `  HA Config needs both ${NEW_SECTION}.hostUrl and ${NEW_SECTION}.longLivedAccessToken to connect from workspace settings. Keep a file with a token out of Git. To use your own connection instead, delete both.`,
+      `  HA Config needs both ${NEW_SECTION}.hostUrl and ${NEW_SECTION}.longLivedAccessToken to connect from workspace settings. Make sure they belong to the same Home Assistant, because the token is sent to that URL. Keep a file with a token out of Git. To use your own connection instead, delete both.`,
     );
   }
   return {
