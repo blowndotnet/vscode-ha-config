@@ -10,9 +10,8 @@ import { HaConnection } from "../../language-service/src/home-assistant/haConnec
 import { SchemaServiceForIncludes } from "../../language-service/src/schemas/schemaService";
 import { runtimeNamesInTemplate } from "../../language-service/src/utils/templateNames";
 
-// Hovering a template renders it with Home Assistant's API, without the automation's own
-// variables. Home Assistant answers 400 to such a template, and the language server showed
-// three notifications for it, on every hover.
+// Hovering a template renders it with Home Assistant's API, without the variables it has when it
+// runs. Home Assistant logs an error for a template that needs them, so those aren't sent.
 suite("Template hover", () => {
   const blueprint = `variables:
   zone_entity: !input zone_entity
@@ -20,17 +19,18 @@ suite("Template hover", () => {
 conditions:
   - condition: template
     value_template: "{{ state_attr('sun.sun', 'x') | nofilter }}"
+icon: "{{ 'mdi:lightbulb' if this.state == 'on' else 'mdi:lightbulb-off' }}"
 `;
-  const undefinedError =
-    "Error rendering template: UndefinedError: AllStates object has no element Undefined";
 
   let errors: unknown[][];
   let logs: unknown[][];
+  let requests: number;
   const originalConsole = globalThis.console;
 
   setup(() => {
     errors = [];
     logs = [];
+    requests = 0;
     // All of console: VS Code's extension host ignores changes to its methods
     globalThis.console = {
       ...originalConsole,
@@ -51,6 +51,7 @@ conditions:
     run: (connection: HaConnection, configuration: any) => Promise<T>,
   ): Promise<T> {
     const server = http.createServer((_request, response) => {
+      requests++;
       const isText = typeof message !== "string";
       response.writeHead(status, { "Content-Type": isText ? "text/plain" : "application/json" });
       response.end(isText ? message : JSON.stringify({ message }));
@@ -96,12 +97,23 @@ conditions:
     });
   }
 
-  test("a template with the automation's variables says it can't be previewed, without a notification", async () => {
-    const text = await hover(2, undefinedError);
+  test("a template with the automation's variables says it can't be previewed, without asking Home Assistant", async () => {
+    const text = await hover(2, "not used");
     assert.match(text, /can't be previewed here\. It uses zone_entity, which only has a value when it runs/);
-    assert.match(text, /UndefinedError: AllStates object has no element Undefined/);
+    assert.equal(requests, 0);
     assert.deepEqual(errors, []);
-    assert.ok(logs.some(([first]) => String(first).includes("HTTP 400")));
+  });
+
+  test("a template entity's this isn't sent to Home Assistant", async () => {
+    const text = await hover(6, "not used");
+    assert.match(text, /can't be previewed here\. It uses this, which only has a value when it runs/);
+    assert.equal(requests, 0);
+  });
+
+  test("a template that only uses states is rendered by Home Assistant", async () => {
+    const text = await hover(5, Buffer.from("above_horizon"), 200);
+    assert.match(text, /above_horizon/);
+    assert.equal(requests, 1);
   });
 
   test("a mistake in a template shows Home Assistant's error, without a notification", async () => {
@@ -109,16 +121,12 @@ conditions:
     assert.match(text, /❌ TemplateAssertionError: No filter named 'nofilter'/);
     assert.ok(!text.includes("can't be previewed"), text);
     assert.deepEqual(errors, []);
-  });
-
-  test("a syntax error shows as one, also with the automation's variables", async () => {
-    const text = await hover(2, "Error rendering template: TemplateSyntaxError: unexpected '}'");
-    assert.ok(!text.includes("can't be previewed"), text);
+    assert.ok(logs.some(([first]) => String(first).includes("HTTP 400")));
   });
 
   // Home Assistant answers a wrong token with text: it isn't what the template renders to
   test("an answer with an error status that isn't JSON shows as an error", async () => {
-    const text = await hover(2, Buffer.from("401: Unauthorized"), 401);
+    const text = await hover(5, Buffer.from("401: Unauthorized"), 401);
     assert.match(text, /❌ HTTP 401: Unauthorized/);
     assert.deepEqual(errors, []);
   });
