@@ -84,6 +84,47 @@ suite("Discovery of the configuration", () => {
     assert.deepEqual((await discover()).paths, ["configuration.yaml", "configuration.yaml/script"]);
   });
 
+  test("gives each of several configurations in subfolders its own paths", async () => {
+    await write({
+      "home/configuration.yaml": "script: !include scripts.yaml\n",
+      "home/scripts.yaml": "{}\n",
+      "holiday-house/configuration.yaml": "sensor: !include sensors.yaml\n",
+      "holiday-house/sensors.yaml": "[]\n",
+    });
+    assert.deepEqual((await discover()).paths, [
+      "configuration.yaml",
+      "configuration.yaml/script",
+      "configuration.yaml/sensor",
+    ]);
+  });
+
+  test("a file that disappears during the listing doesn't hide the others", async () => {
+    await write({ "configuration.yaml": "homeassistant:\n", "gone.yaml": "a: 1\n" });
+    // As Node answers when the file system gives no types and an entry is gone when it asks
+    const original = process.getBuiltinModule("fs/promises");
+    const { readdir, lstat } = original;
+    const missing = () => Object.assign(new Error("ENOENT"), { code: "ENOENT" });
+    original.readdir = (async (folder: string, options?: unknown): Promise<unknown> => {
+      if (options) {
+        throw missing();
+      }
+      return readdir(folder);
+    }) as any;
+    original.lstat = (async (file: string): Promise<unknown> => {
+      if (file.endsWith("gone.yaml")) {
+        throw missing();
+      }
+      return lstat(file);
+    }) as any;
+    try {
+      const accessor = new VsCodeFileAccessor(pathToFileURL(workspace).href, {} as any);
+      const files = await accessor.getFilesInFolder("");
+      assert.deepEqual(files.map((file) => path.basename(file)), ["configuration.yaml"]);
+    } finally {
+      Object.assign(original, { readdir, lstat });
+    }
+  });
+
   test("finds nothing in a workspace without a configuration", async () => {
     await write({ "notes/todo.yaml": "a: 1\n" });
     assert.deepEqual((await discover()).paths, []);

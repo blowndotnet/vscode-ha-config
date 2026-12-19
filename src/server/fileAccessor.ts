@@ -1,9 +1,12 @@
 import { TextDocuments } from "vscode-languageserver";
 import { TextDocument } from "vscode-languageserver-textdocument";
+import { Dirent } from "fs";
 import * as fs from "fs/promises";
 import * as path from "path";
 import * as vscodeUri from "vscode-uri";
 import { FileAccessor, FolderScanOptions } from "../language-service/src/fileAccessor";
+
+type FolderEntry = Pick<Dirent, "name" | "isDirectory" | "isFile" | "isSymbolicLink">;
 
 export class VsCodeFileAccessor implements FileAccessor {
   private ourRoot: string;
@@ -78,10 +81,7 @@ export class VsCodeFileAccessor implements FileAccessor {
     visitedDirs.add(realPath);
 
     try {
-      // The listing gives each entry's type, so there is no request for every file. On a
-      // network drive each request takes a round trip.
-      const entries = await fs.readdir(normalizedSubFolder, { withFileTypes: true });
-      for (const entry of entries) {
+      for (const entry of await this.listFolder(normalizedSubFolder)) {
         // ignore dot files
         if (entry.name.startsWith(".")) {
           continue;
@@ -110,6 +110,32 @@ export class VsCodeFileAccessor implements FileAccessor {
       }
     } catch {
       console.log(`Cannot find the files in folder ${normalizedSubFolder}`);
+    }
+  }
+
+  private async listFolder(folder: string): Promise<FolderEntry[]> {
+    try {
+      // The listing gives each entry's type, so there is no request for every file. On a
+      // network drive each request takes a round trip.
+      return await fs.readdir(folder, { withFileTypes: true });
+    } catch {
+      // Some file systems don't give the types. Node then asks for each, and fails altogether
+      // if an entry has gone by then: ask here instead, and leave out only that entry.
+      const entries: FolderEntry[] = [];
+      for (const name of await fs.readdir(folder)) {
+        try {
+          const stats = await fs.lstat(path.join(folder, name));
+          entries.push({
+            name,
+            isDirectory: () => stats.isDirectory(),
+            isFile: () => stats.isFile(),
+            isSymbolicLink: () => stats.isSymbolicLink(),
+          });
+        } catch {
+          // Skip files we can't stat
+        }
+      }
+      return entries;
     }
   }
 

@@ -18,8 +18,6 @@ const SKIPPED_FOLDERS: ReadonlySet<string> = new Set([
 export class HomeAssistantConfiguration {
   private files: FilesCollection;
 
-  private subFolder = "";
-
   public constructor(private fileAccessor: FileAccessor) {
     this.files = {};
   }
@@ -167,32 +165,26 @@ export class HomeAssistantConfiguration {
     return allScripts;
   };
 
-  /** The main files of the configuration. Sets the folder it is in. */
+  /** The main files of the configuration, or of each one if the workspace has several in subfolders */
   private findMainFiles = async (): Promise<string[]> => {
     const isMainFile = (file: string) => MAIN_FILES.includes(path.basename(file));
-    const folderOf = (file: string) => {
-      const folder = path.dirname(file);
-      return folder === "." ? "" : folder;
-    };
 
     // Usually the workspace is the configuration folder, and its other folders needn't be read:
     // custom_components alone can have thousands of files
     const inRoot = await this.fileAccessor.getFilesInFolder("", { topLevelOnly: true });
-    let mainFiles = inRoot.filter(isMainFile);
-    if (mainFiles.length === 0) {
-      const anywhere = await this.fileAccessor.getFilesInFolder("", { skipFolders: SKIPPED_FOLDERS });
-      mainFiles = anywhere.filter(isMainFile);
+    const mainFiles = inRoot.filter(isMainFile);
+    if (mainFiles.length > 0) {
+      return mainFiles;
     }
-    this.subFolder = mainFiles.length > 0 ? folderOf(mainFiles[0]) : "";
-    return mainFiles;
+    const anywhere = await this.fileAccessor.getFilesInFolder("", { skipFolders: SKIPPED_FOLDERS });
+    return anywhere.filter(isMainFile);
   };
 
   public discoverFiles = async (): Promise<void> => {
     const mainFiles = await this.findMainFiles();
+    // A main file's path in the configuration is its name, whatever folder the configuration is in
     await Promise.all(
-      mainFiles.map((file) =>
-        this.discoverCore(file, file.substring(this.subFolder.length), this.files),
-      ),
+      mainFiles.map((file) => this.discoverCore(file, path.basename(file), this.files)),
     );
   };
 
