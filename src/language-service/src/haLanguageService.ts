@@ -1225,6 +1225,16 @@ export class HomeAssistantLanguageService {
 
   private async renderTemplate(template: string, documentText: string): Promise<string | null> {
     try {
+      // Home Assistant logs an error for a template it renders without its variables, so don't
+      // ask it. Before the cache: in another file the same template may have all it needs
+      const runtimeNames = runtimeNamesInTemplate(template, documentText);
+      if (runtimeNames.length > 0) {
+        return (
+          `This template can't be previewed here. It uses ${runtimeNames.join(", ")}, ` +
+          `which only ${runtimeNames.length === 1 ? "has a value" : "have values"} when it runs.`
+        );
+      }
+
       // Check cache first
       const cacheKey = template;
       const cached = this.templateCache.get(cacheKey);
@@ -1279,10 +1289,7 @@ export class HomeAssistantLanguageService {
         if (axiosError.response?.data) {
           // Handle Home Assistant API errors that came through as exceptions
           if (this.isTemplateError(axiosError.response.data)) {
-            return (
-              this.explainRuntimeNames(axiosError.response.data, template, documentText) ??
-              this.formatTemplateError(axiosError.response.data)
-            );
+            return this.formatTemplateError(axiosError.response.data);
           }
         }
         
@@ -1340,32 +1347,6 @@ export class HomeAssistantLanguageService {
         this.templateCache.delete(entries[i][0]);
       }
     }
-  }
-
-  /**
-   * The text for a template that failed to render, when it uses names that only have a value
-   * while the automation or script runs: the error is then most likely about those, not about
-   * a mistake. Home Assistant's error is still in it, in case it is one. Not for syntax errors
-   * and unknown filters or tests, which don't depend on values.
-   */
-  private explainRuntimeNames(result: any, template: string, documentText: string): string | undefined {
-    const message = result.message;
-    if (
-      typeof message !== "string" ||
-      !message.startsWith("Error rendering template:") ||
-      /Template(Syntax|Assertion)Error/.test(message)
-    ) {
-      return undefined;
-    }
-    const names = runtimeNamesInTemplate(template, documentText);
-    if (names.length === 0) {
-      return undefined;
-    }
-    return (
-      `This template can't be previewed here. It uses ${names.join(", ")}, ` +
-      `which only ${names.length === 1 ? "has a value" : "have values"} when it runs.\n\n` +
-      `Home Assistant's answer: ${this.cleanErrorMessage(message)}`
-    );
   }
 
   private isTemplateError(result: any): boolean {

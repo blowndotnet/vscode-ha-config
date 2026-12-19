@@ -16,6 +16,19 @@ export function runtimeNamesInTemplate(template: string, documentText: string): 
   return [...used].filter((name) => runtime.has(name));
 }
 
+// A template's comments, raw blocks, expressions (group 1) and tags (group 2). The delimiters in
+// a string don't end an expression or a tag.
+const CODE = /(?:\\.|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^"'\\])*?/.source;
+const TEMPLATE_PARTS = new RegExp(
+  [
+    /\{#.*?#\}/.source,
+    /\{%[-+]?\s*raw\s*[-+]?%\}.*?\{%[-+]?\s*endraw\s*[-+]?%\}/.source,
+    `\\{\\{(${CODE})\\}\\}`,
+    `\\{%[-+]?(${CODE})[-+]?%\\}`,
+  ].join("|"),
+  "gs",
+);
+
 /**
  * The names a template reads from outside it. Goes through its tags in order, with the names
  * that set, for, macro, with and import define, so `{% set x = x.id %}` still reads the outer x.
@@ -26,6 +39,9 @@ function namesInTemplate(template: string): Set<string> {
   const scopes: Set<string>[] = [new Set()];
   // The names of {% set name %}...{% endset %} blocks, defined once the block ends
   const openSets: string[][] = [];
+  // The open blocks that have a scope, innermost last. An if has one scope for each branch, and
+  // keeps those of the branches that ended.
+  const blocks: { keyword: string; branches: Set<string>[]; hasElse: boolean }[] = [];
 
   const read = (code: string, own: readonly string[] = []) => {
     // Not after a dot (an attribute) or inside a word, not after | or is (a filter or a test),
@@ -39,10 +55,16 @@ function namesInTemplate(template: string): Set<string> {
     }
   };
   const define = (defined: readonly string[]) => defined.forEach((name) => scopes.at(-1)?.add(name));
+  const open = (keyword: string, own: readonly string[] = []) => {
+    blocks.push({ keyword, branches: [], hasElse: false });
+    scopes.push(new Set(own));
+  };
   const identifiers = (code: string): string[] => code.match(/[A-Za-z_]\w*/g) ?? [];
 
-  const withoutComments = template.replace(/\{#.*?#\}/gs, "");
-  for (const [, expression, tag] of withoutComments.matchAll(/\{\{(.*?)\}\}|\{%[-+]?(.*?)[-+]?%\}/gs)) {
+  for (const [, expression, tag] of template.matchAll(TEMPLATE_PARTS)) {
+    if (expression === undefined && tag === undefined) {
+      continue; // A comment or a raw block
+    }
     const code = (expression ?? tag).replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/gs, "\"\"");
     const [, keyword = "", rest = ""] =
       tag === undefined ? [] : /^\s*([a-z]+)\b\s*(.*?)\s*$/s.exec(code) ?? [];
@@ -68,19 +90,40 @@ function namesInTemplate(template: string): Set<string> {
       const [, list, filter] = /^(.*?)\bif\b((?:(?!\belse\b).)*)$/s.exec(iterated) ?? [undefined, iterated, ""];
       read(list);
       read(filter, own);
-      scopes.push(new Set(own));
+      open("for", own);
     } else if (keyword === "macro") {
       const [, name = "", parameters = ""] = /^(\w+)\s*\((.*)\)$/s.exec(rest) ?? [];
       define([name]);
       const own = parameters.split(",").flatMap((parameter) => identifiers(parameter).slice(0, 1));
       read(parameters, own);
-      scopes.push(new Set(own));
+      open("macro", own);
     } else if (keyword === "with") {
       read(rest);
-      scopes.push(new Set([...rest.matchAll(/([A-Za-z_]\w*)\s*=(?!=)/g)].map(([, name]) => name)));
-    } else if (["endfor", "endmacro", "endwith"].includes(keyword)) {
-      if (scopes.length > 1) {
-        scopes.pop();
+      open("with", [...rest.matchAll(/([A-Za-z_]\w*)\s*=(?!=)/g)].map(([, name]) => name));
+    } else if (keyword === "if") {
+      read(rest);
+      open("if");
+    } else if (keyword === "elif" || keyword === "else") {
+      // Another branch, also of a for: it doesn't have the names of the one before
+      const block = blocks.at(-1);
+      const ended = block && scopes.pop();
+      if (block && ended) {
+        block.branches.push(ended);
+        block.hasElse ||= keyword === "else";
+      }
+      read(rest);
+      if (block) {
+        scopes.push(new Set());
+      }
+    } else if (["endfor", "endmacro", "endwith", "endif"].includes(keyword)) {
+      const block = blocks.at(-1);
+      if (block && keyword === `end${block.keyword}`) {
+        blocks.pop();
+        const last = scopes.pop() ?? new Set<string>();
+        // Only a name that every branch of an if defines surely has a value after it
+        if (block.keyword === "if" && block.hasElse) {
+          define([...last].filter((name) => block.branches.every((branch) => branch.has(name))));
+        }
       }
     } else if (keyword === "import" || keyword === "from") {
       define(identifiers(rest.replace(/^.*?\b(?:import|as)\b/s, "")));

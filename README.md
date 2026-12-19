@@ -120,7 +120,7 @@ These comments only silence the warnings above. Schema errors, such as an unknow
 
 ## Render templates
 
-Evaluate Jinja templates via Home Assistant's API and see how they would render: hover over a template to see it rendered, or run **Home Assistant: Render Template**. Turn off rendering on hover with the `vscode-ha-config.autoRenderTemplates` setting.
+Evaluate Jinja templates via Home Assistant's API and see how they would render: hover over a template to see it rendered, or run **Home Assistant: Render Template**. Templates that use variables that only have a value when they run, such as `this` or `trigger`, aren't rendered on hover. Turn off rendering on hover with the `vscode-ha-config.autoRenderTemplates` setting.
 
 ![image](https://user-images.githubusercontent.com/6755359/69496084-6b089d80-0ece-11ea-8496-50251b91732f.png)
 
