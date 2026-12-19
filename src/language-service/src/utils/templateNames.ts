@@ -1,4 +1,4 @@
-import { Document, isAlias, isMap, isScalar, isSeq, Node, parseAllDocuments, visit, YAMLMap } from "yaml";
+import { Document, isAlias, isMap, isScalar, isSeq, Node, Pair, parseAllDocuments, visit, YAMLMap } from "yaml";
 
 // Names Home Assistant gives templates itself, depending on where the template is
 const RUNTIME_NAMES = ["trigger", "this", "wait", "repeat", "value", "value_json"];
@@ -19,12 +19,13 @@ const TEMPLATE_ENTITY_KEYS = [
  * The names a template uses that only have a value while the automation or script runs: the
  * ones Home Assistant gives it (trigger, repeat ...), and the variables, script fields and
  * response variables its block defines. Rendered on its own, the template doesn't have them.
- * The block is the automation, script or template block at the offset. The names of the whole
- * document count if there's no offset, or no block is found there.
+ * The block is the automation, script or template block with the template, from its start to its
+ * last character. The names of the whole document count if there's no start, or not one block
+ * with both.
  */
-export function runtimeNamesInTemplate(template: string, documentText: string, offset?: number): string[] {
+export function runtimeNamesInTemplate(template: string, documentText: string, start?: number, end = start): string[] {
   const used = namesInTemplate(template);
-  const runtime = new Set([...RUNTIME_NAMES, ...definedNames(documentText, offset)]);
+  const runtime = new Set([...RUNTIME_NAMES, ...definedNames(documentText, start, end)]);
   return [...used].filter((name) => runtime.has(name));
 }
 
@@ -146,18 +147,20 @@ function namesInTemplate(template: string): Set<string> {
   return names;
 }
 
-/** The names a YAML text defines for the template at an offset, or for all its templates */
-function definedNames(text: string, offset?: number): Set<string> {
+/** The names a YAML text defines for the template between two offsets, or for all its templates */
+function definedNames(text: string, start?: number, end?: number): Set<string> {
   const names = new Set<string>();
   const documents = parseAllDocuments(text, { uniqueKeys: false });
   if (!Array.isArray(documents)) {
     return names; // An empty text
   }
-  if (offset !== undefined) {
-    const document = documents.find(({ range }) => offset >= range[0] && offset <= range[2]);
+  if (start !== undefined && end !== undefined) {
+    const document = documents.find(({ range }) => start >= range[0] && start <= range[2]);
     // With a syntax error, the blocks may not be what they look like
-    const block = document?.errors.length === 0 ? findBlock(pathTo(document.contents, offset)) : undefined;
-    if (document && block) {
+    const [block, endBlock] = [start, end].map((offset) =>
+      document?.errors.length === 0 ? findBlock(pathTo(document.contents, offset)) : undefined,
+    );
+    if (document && block && block.node === endBlock?.node) {
       collectNames(block.node, document, names);
       if (block.scriptName !== undefined) {
         collectPassedNames(block.scriptName, document, names);
@@ -282,40 +285,71 @@ function collectNames(root: Node | null, document: Document, names: Set<string>,
   });
 }
 
-/** Adds the keys of a map, with those it merges from others (<<: *anchor) */
-function collectKeys(value: unknown, document: Document, names: Set<string>, seen = new Set<Node>()): void {
-  const map = isAlias(value) ? value.resolve(document) : value;
-  if (!isMap(map) || seen.has(map)) {
-    return;
-  }
-  seen.add(map);
-  for (const { key, value: item } of map.items) {
-    if (isScalar(key) && key.value === "<<") {
-      for (const merged of isSeq(item) ? item.items : [item]) {
-        collectKeys(merged, document, names, seen);
-      }
-    } else if (isScalar(key) && typeof key.value === "string") {
+/** Adds the keys of a map */
+function collectKeys(value: unknown, document: Document, names: Set<string>): void {
+  for (const { key } of mapPairs(value, document)) {
+    if (isScalar(key) && typeof key.value === "string") {
       names.add(key.value);
     }
   }
+}
+
+/** The pairs of a map, and after them those it merges from others (<<: *anchor) */
+function mapPairs(value: unknown, document: Document, seen = new Set<Node>()): Pair[] {
+  const map = isAlias(value) ? value.resolve(document) : value;
+  if (!isMap(map) || seen.has(map)) {
+    return [];
+  }
+  seen.add(map);
+  const isMerge = ({ key }: Pair) => isScalar(key) && key.value === "<<";
+  const merged = map.items
+    .filter(isMerge)
+    .flatMap(({ value: from }) => (isSeq(from) ? from.items : [from]))
+    .flatMap((from) => mapPairs(from, document, seen));
+  return [...map.items.filter((pair) => !isMerge(pair)), ...merged];
 }
 
 /** Adds the variables that script.turn_on and script.toggle anywhere in the document give a script */
 function collectPassedNames(scriptName: string, document: Document, names: Set<string>): void {
   visit(document, {
     Map(_, map) {
-      if (!/^script\.(?:turn_on|toggle)$/.test(String(map.get("action") ?? map.get("service")))) {
-        return;
-      }
-      let isCalled = false;
-      visit(map, {
-        Scalar(_key, { value }) {
-          isCalled ||= String(value).split(/\s*,\s*/).includes(`script.${scriptName}`);
-        },
-      });
-      if (isCalled) {
+      if (mayCallScript(map, `script.${scriptName}`, document)) {
         collectNames(map, document, names);
       }
     },
   });
+}
+
+/** Whether a map is an action that gives a script variables, or could be: its values can be templates */
+function mayCallScript(map: YAMLMap, entityId: string, document: Document): boolean {
+  const field = (value: unknown, key: string): unknown =>
+    mapPairs(value, document).find((pair) => isScalar(pair.key) && pair.key.value === key)?.value;
+  // The texts of a value or a list. Undefined for what's only known when it runs, or in another file
+  const texts = (value: unknown): (string | undefined)[] => {
+    const node = isAlias(value) ? value.resolve(document) : value;
+    if (isSeq(node)) {
+      // Not deeper: a list can have itself in it
+      return node.items.flatMap((item) => (isSeq(isAlias(item) ? item.resolve(document) : item) ? [undefined] : texts(item)));
+    }
+    if (!isScalar(node) || /^![^!]/.test(node.tag ?? "") || /\{[{%]/.test(String(node.value))) {
+      return [undefined];
+    }
+    return String(node.value).split(",").map((text) => text.trim().toLowerCase());
+  };
+
+  const action = field(map, "action") ?? field(map, "service");
+  if (!action || !texts(action).some((text) => text === undefined || /^script\.(?:turn_on|toggle)$/.test(text))) {
+    return false;
+  }
+  const holders = [map, ...["target", "data", "data_template"].map((key) => field(map, key))];
+  const targets = holders
+    .map((holder) => field(holder, "entity_id"))
+    .filter((value) => value !== undefined)
+    .flatMap(texts);
+  // Without entities, or with an area or a label too, it can be any script
+  return (
+    targets.length === 0 ||
+    targets.some((text) => text === undefined || text === entityId || !/^\w+\.\w+$/.test(text)) ||
+    holders.some((holder) => ["area_id", "device_id", "floor_id", "label_id"].some((key) => field(holder, key)))
+  );
 }

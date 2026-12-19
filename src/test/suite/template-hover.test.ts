@@ -224,6 +224,24 @@ sequence:
     assert.equal(requests, 1);
   });
 
+  test("a line with templates of two automations counts the names of both", async () => {
+    const yaml =
+      "[{variables: {area_id: x}, actions: [{x: '{{ area_id }}'}]}, {actions: [{x: '{{ area_id(1) }}'}]}]\n";
+    assert.match(await hover(0, "not used", 400, yaml), /can't be previewed here\. It uses area_id/);
+    assert.equal(requests, 0);
+  });
+
+  test("a comment after a template doesn't make it count other automations' names", async () => {
+    const yaml = `- variables: {area_id: x}
+  actions: []
+- actions:
+    - x: "{{ area_id('light.x') }}" # comment
+- actions: []
+`;
+    await hover(3, Buffer.from("kitchen"), 200, yaml);
+    assert.equal(requests, 1);
+  });
+
   // Each template is found by its text. All use area_id, a function of Home Assistant, and are
   // named after whether a variable area_id hides it
   function checkNames(yaml: string): void {
@@ -392,5 +410,38 @@ three:
   sequence:
     - x: "{{ area_id('other1') }}"
 `);
+  });
+
+  test("variables count for the scripts a call can target", () => {
+    const call = (kind: string, step: string) => checkNames(`x-names:
+  - &turn_on script.turn_on
+  - &recipient script.two
+  - &target
+    entity_id: script.two
+one:
+  sequence:
+    - ${step}
+      data:
+        variables:
+          area_id: script.two
+two:
+  sequence:
+    - x: "{{ area_id('${kind}1') }}"
+`);
+    call("own", "action: script.turn_on\n      target:\n        entity_id: script.two");
+    call("own", "service: script.toggle\n      entity_id: script.three, script.two");
+    call("own", "action: script.turn_on\n      target:\n        entity_id: [script.three, script.two]");
+    // Aliases
+    call("own", "action: *turn_on\n      target:\n        entity_id: *recipient");
+    call("own", "action: script.turn_on\n      target: *target");
+    call("own", "action: script.turn_on\n      target:\n        <<: *target");
+    // Not known before it runs
+    call("own", "action: script.turn_on\n      target:\n        entity_id: \"{{ 'script.' ~ 'two' }}\"");
+    call("own", "action: \"script.{{ 'turn_on' }}\"\n      target:\n        entity_id: script.two");
+    call("own", "action: script.turn_on\n      target: !input scripts");
+    call("own", "action: script.turn_on\n      target:\n        label_id: x");
+    // Another script, also if a variable's value is this one
+    call("other", "action: script.turn_on\n      target:\n        entity_id: script.three");
+    call("other", "action: light.turn_on\n      target:\n        entity_id: script.two");
   });
 });
