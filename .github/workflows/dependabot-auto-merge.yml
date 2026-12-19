@@ -27,7 +27,7 @@ jobs:
   auto-merge:
     name: Enable auto-merge
     # Dependabot opened the PR. Who wrote each commit is checked below.
-    if: github.event.pull_request.user.login == 'dependabot[bot]' && github.repository == 'jlusky/vscode-ha-config'
+    if: github.event.pull_request.user.login == 'dependabot[bot]' && github.repository == 'blowndotnet/vscode-ha-config'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

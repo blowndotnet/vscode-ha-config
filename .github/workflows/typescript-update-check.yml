@@ -27,7 +27,7 @@ permissions:
 jobs:
   check:
     name: Check for TypeScript updates
-    if: github.repository == 'jlusky/vscode-ha-config'
+    if: github.repository == 'blowndotnet/vscode-ha-config'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -38,7 +38,9 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       REPO: ${{ github.repository }}
-      OWNER: ${{ github.repository_owner }}
+      # Who the issue mentions and is assigned to. Not the repository owner: that's an
+      # organization, which can't be assigned to an issue
+      ASSIGNEE: jlusky
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
       # A scheduled run has no inputs, so it always updates the issue
       DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
@@ -83,7 +85,7 @@ jobs:
             exit 0
           fi
           {
-            echo "@$OWNER Newer TypeScript versions are out. Dependabot can't update these packages, because they're installed under alias names, so update them by hand:"
+            echo "@$ASSIGNEE Newer TypeScript versions are out. Dependabot can't update these packages, because they're installed under alias names, so update them by hand:"
             echo
             cat updates.md
             echo
@@ -105,7 +107,7 @@ jobs:
             echo "Updated #$issue"
           else
             gh issue create --repo "$REPO" --title "TypeScript updates are available" \
-              --label typescript-update --assignee "$OWNER" --body-file issue.md
+              --label typescript-update --assignee "$ASSIGNEE" --body-file issue.md
           fi
 
       - name: ✅ Close the TypeScript update issue
