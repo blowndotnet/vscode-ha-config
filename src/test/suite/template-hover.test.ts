@@ -178,6 +178,25 @@ sequence:
       ["{% set ns = namespace(room=1) %}{% set ns.room = trigger.id %}{{ ns.room }}", ["trigger"]],
       ["{% macro m(room, x=trigger) %}{{ room }}{% endmacro %}{{ m(1) }}", ["trigger"]],
       ["{% from 'tools.jinja' import room %}{{ room() }}", []],
+      // A name set in an if counts after it, unless every branch sets it
+      ["{% if 1 %}{% set trigger = 1 %}{% endif %}{{ trigger.id }}", ["trigger"]],
+      ["{% if 1 %}{% set trigger = 1 %}{{ trigger }}{% endif %}", []],
+      ["{% if 1 %}{% set trigger = 1 %}{% else %}{{ trigger.id }}{% endif %}", ["trigger"]],
+      ["{% if 1 %}{% set trigger = 1 %}{% elif trigger.id %}x{% endif %}", ["trigger"]],
+      ["{% if 1 %}{% set room = 1 %}{% else %}{% set room = 2 %}{% endif %}{{ room }}", []],
+      ["{% if 1 %}{% set room = 1 %}{% elif 2 %}{% set room = 2 %}{% endif %}{{ room }}", ["room"]],
+      ["{% if 1 %}{% set room = 1 %}{% elif 2 %}{% else %}{% set room = 2 %}{% endif %}{{ room }}", ["room"]],
+      ["{% set room = 1 %}{% if 1 %}{% set room = 2 %}{% endif %}{{ room }}", []],
+      ["{% for room in [] %}{% else %}{{ room }}{% endfor %}", ["room"]],
+      ["{% for x in [1] %}{% if x %}{% set room = 1 %}{% else %}{% set room = 2 %}{% endif %}{{ room }}{% endfor %}", []],
+      // Text that looks like a template isn't one
+      ["{{ '{{ trigger }}' }}", []],
+      ["{{ \"{{ trigger }}\" ~ '%} trigger' }}", []],
+      ["{{ '}}' ~ trigger.id }}", ["trigger"]],
+      ["{% set x = '%}' ~ trigger.id %}{{ x }}", ["trigger"]],
+      ["{{ '{#' }}{{ trigger.id }}{{ '#}' }}", ["trigger"]],
+      ["{% raw %}{{ trigger }}{% endraw %}", []],
+      ["{%- raw -%}{{ trigger }}{%- endraw -%}{{ room }}", ["room"]],
     ];
     for (const [template, expected] of cases) {
       assert.deepEqual(runtimeNamesInTemplate(template, text), expected, template);
