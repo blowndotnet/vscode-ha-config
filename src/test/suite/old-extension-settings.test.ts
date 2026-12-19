@@ -168,7 +168,7 @@ suite("Settings of the original extension", () => {
     assert.match(host.details, /Manage Home Assistant Authentication/);
     assert.match(host.details, /vscode-home-assistant\.longLivedAccessToken/);
     for (const text of [host.warnings[0].message, host.details]) {
-      assert.ok(!text.includes(token) && !text.includes(url));
+      assert.doesNotMatch(text, /migration-test/); // Part of both the URL and the token
     }
   });
 
