@@ -67,7 +67,9 @@ export class VsCodeFileAccessor implements FileAccessor {
       realPath = await fs.realpath(normalizedSubFolder);
     } catch {
       // If we can't resolve the real path, skip this directory
-      console.log(`Cannot resolve real path for ${normalizedSubFolder}`);
+      if (!options.optional) {
+        console.log(`Cannot resolve real path for ${normalizedSubFolder}`);
+      }
       return;
     }
 

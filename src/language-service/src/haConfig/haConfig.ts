@@ -5,6 +5,16 @@ import { ScriptReferences, HaFileInfo, IncludeReferences } from "./dto";
 
 const MAIN_FILES = ["configuration.yaml", "ui-lovelace.yaml", "automations.yaml"];
 
+// Folders that Home Assistant reads itself, or that are known to have automations, so their files
+// needn't be included. Relative to the configuration folder
+const KNOWN_FOLDERS = [
+  "blueprints/automation",
+  "blueprints/script",
+  "blueprints/template",
+  "automations",
+  "custom_sentences",
+];
+
 // Not searched for a configuration: these can be very large, and have none of the user's own
 const SKIPPED_FOLDERS: ReadonlySet<string> = new Set([
   "custom_components",
@@ -17,6 +27,12 @@ const SKIPPED_FOLDERS: ReadonlySet<string> = new Set([
 
 export class HomeAssistantConfiguration {
   private files: FilesCollection;
+
+  /**
+   * The files that the main files don't reach, only a known folder: those in the folder itself, and
+   * those that such a file includes
+   */
+  private knownFolderFiles = new Map<string, "in folder" | "included">();
 
   public constructor(private fileAccessor: FileAccessor) {
     this.files = {};
@@ -99,7 +115,8 @@ export class HomeAssistantConfiguration {
       this.files[filename] = ourFile;
 
       for (const file in files) {
-        if (!this.files[file]) {
+        // A file of a known folder that's now included gets the path of its include
+        if (!this.files[file] || (file !== filename && this.isReplacedByInclude(file, filename))) {
           return {
             isValidYaml: true,
             newFilesFound: true,
@@ -134,6 +151,7 @@ export class HomeAssistantConfiguration {
       this.fileAccessor.fromUriToLocalPath(uri),
     );
     delete this.files[filename];
+    this.knownFolderFiles.delete(filename);
     this.unknownFilesChecked.delete(filename);
   };
 
@@ -186,6 +204,42 @@ export class HomeAssistantConfiguration {
     await Promise.all(
       mainFiles.map((file) => this.discoverCore(file, path.basename(file), this.files)),
     );
+    // Only now that all includes are known: an included file keeps the path its include gives it
+    for (const folder of new Set(mainFiles.map((file) => path.dirname(file)))) {
+      await this.discoverKnownFolders(folder);
+    }
+  };
+
+  /** Adds the files in the known folders of the configuration in configFolder that aren't included */
+  private discoverKnownFolders = async (configFolder: string): Promise<void> => {
+    for (const knownFolder of KNOWN_FOLDERS) {
+      const folder = path.join(configFolder, knownFolder);
+      const files = (await this.fileAccessor.getFilesInFolder(folder, { optional: true }))
+        .filter((file) => [".yaml", ".yml"].includes(path.extname(file)))
+        // Included files are keyed with forward slashes
+        .map((file) => ({
+          filename: file.replace(/\\/g, "/"),
+          pathInConfig: `${knownFolder}/${path.relative(folder, file).replace(/\\/g, "/")}`,
+        }))
+        .filter(({ filename }) => !this.files[filename]);
+      files.forEach(({ filename }) => this.knownFolderFiles.set(filename, "in folder"));
+      await Promise.all(
+        files.map(({ filename, pathInConfig }) =>
+          this.discoverCore(filename, pathInConfig, this.files),
+        ),
+      );
+    }
+  };
+
+  /**
+   * Whether file, when includedFrom includes it, gets the path of that include instead of the one it
+   * has from a known folder. An include from a main file, or from what it includes, always wins. One
+   * from another file of a known folder only wins over the place in the folder.
+   */
+  private isReplacedByInclude = (file: string, includedFrom: string): boolean => {
+    const found = this.knownFolderFiles.get(file);
+    return found === "in folder" ||
+      (found === "included" && !this.knownFolderFiles.has(includedFrom));
   };
 
   private discoverCore = async (
@@ -239,9 +293,16 @@ export class HomeAssistantConfiguration {
 
     const results = [];
     for (const [filenameKey, include] of Object.entries(includes)) {
+      if (files === this.files && this.isReplacedByInclude(filenameKey, filename)) {
+        delete files[filenameKey];
+        this.knownFolderFiles.delete(filenameKey);
+      }
       if (Object.keys(files).some((x) => x === filenameKey)) {
         /// we already know this file
         continue;
+      }
+      if (files === this.files && this.knownFolderFiles.has(filename)) {
+        this.knownFolderFiles.set(filenameKey, "included");
       }
       results.push(this.discoverCore(filenameKey, include.path, files));
     }

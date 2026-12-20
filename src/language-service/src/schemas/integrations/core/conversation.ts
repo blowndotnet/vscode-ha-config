@@ -12,12 +12,106 @@ export interface Schema {
   intents?: { [key: string]: string | string[] };
 }
 
+type ListValue =
+  | string
+  | number
+  | boolean
+  | {
+    /**
+     * The text to match, which can be a sentence template.
+     */
+    in: string | number;
+
+    /**
+     * The value of the slot when the text matches.
+     */
+    out?: any;
+
+    /**
+     * Information added to the context when the text matches.
+     */
+    context?: { [key: string]: any };
+
+    /**
+     * Information added to the result when the text matches.
+     */
+    metadata?: { [key: string]: any };
+  };
+
+/**
+ * Source: https://github.com/home-assistant/hassil/blob/main/hassil/intents.py
+ */
+type SentenceList =
+  | {
+    /**
+     * The values to match.
+     */
+    values: ListValue[];
+  }
+  | {
+    /**
+     * A range of numbers to match.
+     */
+    range: {
+      type?: "number" | "percentage" | "temperature";
+      from: number;
+      to: number;
+      step?: number;
+      multiplier?: number;
+      /**
+       * Match fractions of a number too.
+       */
+      fractions?: "halves" | "tenths";
+      /**
+       * Match numbers written with digits.
+       */
+      digits?: boolean;
+      /**
+       * Match numbers written as words.
+       */
+      words?: boolean;
+      words_language?: string;
+    };
+  }
+  | {
+    /**
+     * Match any text.
+     */
+    wildcard: boolean;
+  };
+
+/**
+ * The value an item of the context must have, or a list of values of which it must have one
+ */
+type ContextValue =
+  | string
+  | number
+  | boolean
+  | null
+  | (string | number | boolean)[]
+  | {
+    /**
+     * The value or values to compare with. Without it, any value matches.
+     */
+    value?: string | number | boolean | (string | number | boolean)[];
+
+    /**
+     * Copies the value from the context to a slot: one with the same name, or with the given one.
+     */
+    slot?: boolean | string;
+  };
+
+interface SentenceSettings {
+  ignore_whitespace?: boolean;
+  filter_with_regex?: boolean;
+}
+
 export interface CustomSentence {
   /**
-   * The language of this custom sentence file.
+   * The language of this custom sentence file. Home Assistant takes it from the folder's name if it isn't given.
    * https://www.home-assistant.io/voice_control/custom_sentences_yaml/
    */
-  language: string;
+  language?: string;
 
   /**
    * Intents defined for this language.
@@ -44,7 +138,7 @@ export interface CustomSentence {
          * Optional fixed slots for the recognized intent.
          */
         slots?: {
-          [key: string]: string | number | string[] | number[];
+          [key: string]: any;
         };
 
         /**
@@ -58,7 +152,7 @@ export interface CustomSentence {
          * For example, to limit matching to entities with a specific domain.
          */
         requires_context?: {
-          [key: string]: string | string[];
+          [key: string]: ContextValue;
         };
 
         /**
@@ -66,34 +160,14 @@ export interface CustomSentence {
          * For example, to avoid matching entities with a specific domain.
          */
         excludes_context?: {
-          [key: string]: string | string[];
+          [key: string]: ContextValue;
         };
 
         /**
          * Local lists specific to this group of sentences.
          */
         lists?: {
-          [key: string]:
-          | {
-            values: (
-              string
-              | {
-                in: string;
-                out: string | number;
-                context?: { [key: string]: string };
-              }
-            )[];
-          }
-          | {
-            range: {
-              type?: "number" | "percentage" | "temperature";
-              from: number;
-              to: number;
-            };
-          }
-          | {
-            wildcard: boolean;
-          };
+          [key: string]: SentenceList;
         };
 
         /**
@@ -102,6 +176,31 @@ export interface CustomSentence {
         expansion_rules?: {
           [key: string]: string;
         };
+
+        /**
+         * Extra information about these sentences, returned when one matches.
+         */
+        metadata?: { [key: string]: any };
+
+        /**
+         * Words of which at least one must be in the text, to skip these sentences faster.
+         */
+        required_keywords?: string[];
+
+        /**
+         * The domain these sentences are about.
+         */
+        inferred_domain?: string;
+
+        /**
+         * The domains of the entities whose names match {name}.
+         */
+        name_domains?: string[];
+
+        /**
+         * Settings for these sentences.
+         */
+        settings?: SentenceSettings;
       }[];
     };
   };
@@ -112,9 +211,19 @@ export interface CustomSentence {
    */
   responses?: {
     /**
+     * Home Assistant ignores other keys here. Integrations with their own sentences use them for messages.
+     */
+    [key: string]: any;
+
+    /**
+     * Messages for when a sentence isn't understood or an action fails.
+     */
+    errors?: { [key: string]: string };
+
+    /**
      * Intent responses to customize.
      */
-    intents: {
+    intents?: {
       [key: string]: {
         /**
          * Named responses for the intent.
@@ -131,27 +240,7 @@ export interface CustomSentence {
    * https://www.home-assistant.io/voice_control/custom_sentences_yaml/
    */
   lists?: {
-    [key: string]:
-    | {
-      values: (
-        string
-        | {
-          in: string;
-          out: string | number;
-          context?: { [key: string]: string };
-        }
-      )[];
-    }
-    | {
-      range: {
-        type?: "number" | "percentage" | "temperature";
-        from: number;
-        to: number;
-      };
-    }
-    | {
-      wildcard: boolean;
-    };
+    [key: string]: SentenceList;
   };
 
   /**
@@ -167,4 +256,9 @@ export interface CustomSentence {
    * These words won't affect intent matching.
    */
   skip_words?: string[];
+
+  /**
+   * Settings for matching sentences.
+   */
+  settings?: SentenceSettings;
 }

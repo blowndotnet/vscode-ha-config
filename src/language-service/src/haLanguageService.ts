@@ -38,6 +38,7 @@ import { SecretsCompletionContribution } from "./completionHelpers/secrets";
 import { DefinitionProvider } from "./definition/definition";
 import { HomeAssistantConfiguration } from "./haConfig/haConfig";
 import { Includetype } from "./haConfig/dto";
+import { acceptTaggedValues, unvalidatedValueTags } from "./utils/taggedValues";
 import { IConfigurationService } from "./configuration";
 import { applyIgnoreDirectives } from "./utils/ignoreDirectives";
 import { findKeyValues, KeyValue } from "./utils/keyValues";
@@ -100,6 +101,7 @@ export class HomeAssistantLanguageService {
   ) {
     // Patch the yaml-language-server to prevent stack overflow from circular schema references
     this.patchYamlLanguageServerForCircularRefs();
+    acceptTaggedValues();
   }
 
   /**
@@ -212,21 +214,6 @@ export class HomeAssistantLanguageService {
     return validTags;
   }
 
-  /**
-   * Tags whose value yaml-language-server validates without the tag (it strips custom tags),
-   * so a schema error on that value is meaningless: `packages: !include_dir_named packages`
-   * is checked as the string `packages`. Includes and !secret point at other files, !env_var
-   * is only known at runtime and !input is up to the blueprint user.
-   */
-  private readonly unvalidatedValueTags = new Set([
-    ...Object.keys(Includetype)
-      .filter((item) => Number.isNaN(Number(item)))
-      .map((item) => `!${item}`),
-    "!env_var",
-    "!input",
-    "!secret",
-  ]);
-
   private onDocumentChangeDebounce: NodeJS.Timeout | undefined;
 
   public onDocumentChange = (document: TextDocument): void => {
@@ -294,7 +281,7 @@ export class HomeAssistantLanguageService {
         Range.create(startLine, 0, startLine, startChar),
       );
       const tagBeforeError = textBeforeError.match(/(![\w]+)\s+$/)?.[1];
-      if (tagBeforeError && this.unvalidatedValueTags.has(tagBeforeError)) {
+      if (tagBeforeError && unvalidatedValueTags.has(tagBeforeError)) {
         continue;
       }
 

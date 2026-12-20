@@ -165,11 +165,15 @@ function blockGroup(node: YAMLMap, document: Document): ConfigBlockGroup | undef
   return { blocks };
 }
 
-/** Whether value is a trigger, or a list of them: a map with a trigger or platform key */
+/**
+ * Whether value is a trigger, or a list of them: a map with a trigger or platform key, or with only
+ * triggers, a list inside the list
+ */
 function looksLikeTriggers(value: unknown, document: Document): boolean {
   const resolved = resolveAlias(value, document);
   const first = resolveAlias(isSeq(resolved) ? resolved.items[0] : resolved, document);
-  return isMap(first) && (first.has("trigger") || first.has("platform"));
+  return isMap(first) &&
+    (first.has("trigger") || first.has("platform") || (first.items.length === 1 && first.has("triggers")));
 }
 
 /** The node an alias (*name) points at, or node itself */

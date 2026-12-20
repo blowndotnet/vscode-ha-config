@@ -53,39 +53,16 @@ export class SchemaServiceForIncludes {
         "cards",
       );
 
-      if (
-        sourceFileMappingPath.startsWith(
-          path.join("blueprints", "automation") + path.sep,
-        ) ||
-        sourceFileMappingPath.startsWith("blueprints/automation/")
-      ) {
-        sourceFileMappingPath = "blueprints/automation";
-      }
-
-      if (
-        sourceFileMappingPath.startsWith(
-          path.join("blueprints", "script") + path.sep,
-        ) ||
-        sourceFileMappingPath.startsWith("blueprints/script/")
-      ) {
-        sourceFileMappingPath = "blueprints/script";
-      }
-
-      if (
-        sourceFileMappingPath.startsWith(
-          path.join("blueprints", "template") + path.sep,
-        ) ||
-        sourceFileMappingPath.startsWith("blueprints/template/")
-      ) {
-        sourceFileMappingPath = "blueprints/template";
-      }
-
-      if (
-        sourceFileMappingPath.startsWith("automations" + path.sep) ||
-        sourceFileMappingPath.startsWith("automations/") ||
-        sourceFileMappingPath === "automations.yaml"
-      ) {
+      // Files in these folders, but not what such a file includes: that has the key of the
+      // include after the file's name, such as automations/lights.yaml/action
+      const knownFolder = /^(blueprints\/(?:automation|script|template)|automations|custom_sentences)\/.+\.ya?ml$/
+        .exec(sourceFileMappingPath.replace(/\\/g, "/"))?.[1];
+      if (knownFolder === "automations" || sourceFileMappingPath === "automations.yaml") {
         sourceFileMappingPath = "configuration.yaml/automation";
+      } else if (knownFolder === "custom_sentences") {
+        sourceFileMappingPath = "custom_sentences.yaml";
+      } else if (knownFolder) {
+        sourceFileMappingPath = knownFolder;
       }
 
       // Labeled includes: `automation ui: !include ...`
@@ -99,13 +76,6 @@ export class SchemaServiceForIncludes {
         sourceFileMappingPath === "groups.yaml"
       ) {
         sourceFileMappingPath = "configuration.yaml/group";
-      }
-
-      if (
-        sourceFileMappingPath.startsWith("custom_sentences" + path.sep) ||
-        sourceFileMappingPath.startsWith("custom_sentences/")
-      ) {
-        sourceFileMappingPath = "custom_sentences.yaml";
       }
 
       const relatedPathToSchemaMapping = this.mappings.find(
