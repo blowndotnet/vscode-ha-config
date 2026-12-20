@@ -93,7 +93,7 @@ Commands allow you to quickly interact with Home Assistant! Find them using Cmd+
 
 ## Checks by your Home Assistant instance
 
-When connected, the extension has Home Assistant itself check the triggers, conditions and actions of automations, scripts and trigger-based template entities as you edit them, and shows its errors in the editor. Blocks that use `!secret`, `!include` or other tags, and blueprints, aren't checked by your instance, only against the extension's schemas. Turn this off with the `vscode-ha-config.validateWithHomeAssistant` setting.
+When connected, the extension has Home Assistant itself check the triggers, conditions and actions of automations, scripts and trigger-based template entities as you edit them, and shows its errors in the editor. Blocks that use `!secret`, `!include` or other tags, and blueprints, aren't checked by your instance. The extension still checks them against its schemas, except for the values behind the tags. Turn this off with the `vscode-ha-config.validateWithHomeAssistant` setting.
 
 ## Ignoring validation warnings
 
