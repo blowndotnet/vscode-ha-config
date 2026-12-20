@@ -59,6 +59,13 @@ interface AnyText {
 export type DeviceClassFilter = DeviceClasses | AnyText;
 
 /**
+ * A number, also as text
+ *
+ * @TJS-pattern ^\s*[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?\s*$
+ */
+export type NumericValue = number | string;
+
+/**
  * A number, also as text, or an entity whose state is the number
  *
  * @TJS-pattern ^(\s*[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?\s*|(input_number|number|sensor|zone)\.(?!_)[\da-z_]+(?<!_))$

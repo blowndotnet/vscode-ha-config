@@ -82,6 +82,9 @@ suite("Blueprint and custom sentence schemas", () => {
     "duration: { enable_second: false }",
     "number:",
     "number: { min: 0, max: 10, step: any }",
+    "number: { min: '0', max: '10.5', mode: slider }",
+    "number: { mode: box, min: 0 }",
+    "numeric_threshold: { mode: is, number: { mode: box } }",
     "state: { entity_id: sun.sun, hide_states: [unknown], multiple: true }",
     "media: { accept: [image/*], multiple: true }",
     "choose: { choices: { a: { selector: { number: { min: 1, max: 2 } } } } }",
@@ -100,6 +103,10 @@ suite("Blueprint and custom sentence schemas", () => {
     "entity: { domian: sensor }",
     "entity: { filter: [{ suported_features: [] }] }",
     "number: { mode: slidr }",
+    "number: { mode: slider }",
+    "number: { mode: slider, min: 0 }",
+    "number: { min: invalid, max: 10 }",
+    "numeric_threshold: { mode: is, number: { mode: slider } }",
     "object: { label: name }",
   ];
   for (const selector of invalidSelectors) {
@@ -184,6 +191,16 @@ suite("Blueprint and custom sentence schemas", () => {
       ].join("\n"),
     );
     assert.deepEqual(await diagnostics("blueprint-automation", text), []);
+  });
+
+  test("reports a list of triggers inside another one's list", async () => {
+    const list = (triggers: string): string => blueprint("automation", ["a:"], `triggers:\n  - triggers:\n${triggers}actions: []\n`);
+    const trigger = "trigger: homeassistant\n";
+    assert.deepEqual(await diagnostics("blueprint-automation", list(`      - ${trigger}        event: start\n`)), []);
+    assert.notDeepEqual(
+      await diagnostics("blueprint-automation", list(`      - triggers:\n          - ${trigger}            event: start\n`)),
+      [],
+    );
   });
 
   test("reports only the mistake next to an !input", async () => {

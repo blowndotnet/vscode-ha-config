@@ -116,6 +116,30 @@ suite("Discovery of the configuration", () => {
     );
   });
 
+  test("so do the files that it includes", async () => {
+    await write({
+      "configuration.yaml": "homeassistant:\n",
+      "automations/a.yaml": "!include ../scripts.yaml\n",
+      "scripts.yaml": "{}\n",
+    });
+    const { configuration } = await discover();
+    await write({ "configuration.yaml": "script: !include automations/a.yaml\n" });
+    await configuration.discoverFiles();
+    assert.deepEqual(
+      configuration.getAllFiles().map((file) => file.path).sort(),
+      ["configuration.yaml", "configuration.yaml/script", "configuration.yaml/script"],
+    );
+  });
+
+  test("files of a folder that include each other are found", async () => {
+    await write({
+      "configuration.yaml": "homeassistant:\n",
+      "automations/a.yaml": "x: !include b.yaml\n",
+      "automations/b.yaml": "y: !include a.yaml\n",
+    });
+    assert.equal((await discover()).files.length, 3);
+  });
+
   test("doesn't log anything about folders that aren't there", async () => {
     await write({ "configuration.yaml": "homeassistant:\n" });
     const logged: unknown[] = [];

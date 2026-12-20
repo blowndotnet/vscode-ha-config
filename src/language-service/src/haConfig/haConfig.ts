@@ -28,8 +28,11 @@ const SKIPPED_FOLDERS: ReadonlySet<string> = new Set([
 export class HomeAssistantConfiguration {
   private files: FilesCollection;
 
-  /** The files that are only known because they're in one of the known folders, not included */
-  private knownFolderFiles = new Set<string>();
+  /**
+   * The files that the main files don't reach, only a known folder: those in the folder itself, and
+   * those that such a file includes
+   */
+  private knownFolderFiles = new Map<string, "in folder" | "included">();
 
   public constructor(private fileAccessor: FileAccessor) {
     this.files = {};
@@ -113,7 +116,7 @@ export class HomeAssistantConfiguration {
 
       for (const file in files) {
         // A file of a known folder that's now included gets the path of its include
-        if (!this.files[file] || (file !== filename && this.knownFolderFiles.has(file))) {
+        if (!this.files[file] || (file !== filename && this.isReplacedByInclude(file, filename))) {
           return {
             isValidYaml: true,
             newFilesFound: true,
@@ -219,13 +222,24 @@ export class HomeAssistantConfiguration {
           pathInConfig: `${knownFolder}/${path.relative(folder, file).replace(/\\/g, "/")}`,
         }))
         .filter(({ filename }) => !this.files[filename]);
-      files.forEach(({ filename }) => this.knownFolderFiles.add(filename));
+      files.forEach(({ filename }) => this.knownFolderFiles.set(filename, "in folder"));
       await Promise.all(
         files.map(({ filename, pathInConfig }) =>
           this.discoverCore(filename, pathInConfig, this.files),
         ),
       );
     }
+  };
+
+  /**
+   * Whether file, when includedFrom includes it, gets the path of that include instead of the one it
+   * has from a known folder. An include from a main file, or from what it includes, always wins. One
+   * from another file of a known folder only wins over the place in the folder.
+   */
+  private isReplacedByInclude = (file: string, includedFrom: string): boolean => {
+    const found = this.knownFolderFiles.get(file);
+    return found === "in folder" ||
+      (found === "included" && !this.knownFolderFiles.has(includedFrom));
   };
 
   private discoverCore = async (
@@ -279,13 +293,16 @@ export class HomeAssistantConfiguration {
 
     const results = [];
     for (const [filenameKey, include] of Object.entries(includes)) {
-      if (files === this.files && this.knownFolderFiles.delete(filenameKey)) {
-        // Found in a known folder before, but it's included: the include decides what it is
+      if (files === this.files && this.isReplacedByInclude(filenameKey, filename)) {
         delete files[filenameKey];
+        this.knownFolderFiles.delete(filenameKey);
       }
       if (Object.keys(files).some((x) => x === filenameKey)) {
         /// we already know this file
         continue;
+      }
+      if (files === this.files && this.knownFolderFiles.has(filename)) {
+        this.knownFolderFiles.set(filenameKey, "included");
       }
       results.push(this.discoverCore(filenameKey, include.path, files));
     }

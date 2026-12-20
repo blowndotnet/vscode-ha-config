@@ -33,7 +33,9 @@ interface TriggerMetadata {
   note?: string;
 }
 
-export type Trigger =
+export type Trigger = SingleTrigger | TriggerList;
+
+type SingleTrigger =
   | CalendarTrigger
   | IntegrationTrigger
   | IntegrationTriggerWithPlatform
@@ -54,7 +56,6 @@ export type Trigger =
   | TemplateTrigger
   | TimeTrigger
   | TimePatternTrigger
-  | TriggerList
   | WebhookTrigger
   | ZoneTrigger;
 
@@ -174,7 +175,7 @@ interface TriggerList {
   /**
    * The triggers to add to the list.
    */
-  triggers: Trigger | Trigger[] | IncludeList;
+  triggers: SingleTrigger | SingleTrigger[] | IncludeList;
 }
 
 interface CalendarTrigger extends TriggerMetadata {

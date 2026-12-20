@@ -8,6 +8,7 @@ import {
   Entity,
   PositiveInteger,
   SupportedFeature,
+  NumericValue,
   BooleanValue,
   DeviceClassesSensor,
   StateClassesSensor,
@@ -752,53 +753,79 @@ export interface MediaSelector {
   } | null;
 }
 
+interface NumberSelectorOptions {
+  /**
+   * Shows the value, but doesn't allow changing it.
+   */
+  read_only?: BooleanValue;
+
+  /**
+   * The step value of the number value.
+   * https://www.home-assistant.io/docs/blueprint/selectors/#number-selector
+   */
+  step?: number | "any";
+
+  /**
+   * Unit of measurement in which the number value is expressed in.
+   * https://www.home-assistant.io/docs/blueprint/selectors/#number-selector
+   */
+  unit_of_measurement?: string;
+
+  /**
+   * Translation key for internationalization support.
+   * https://www.home-assistant.io/docs/blueprint/selectors/#number-selector
+   */
+  translation_key?: string;
+}
+
+/** A slider needs both ends */
+interface NumberSliderOptions extends NumberSelectorOptions {
+  /**
+   * The maximum user-settable number value.
+   * https://www.home-assistant.io/docs/blueprint/selectors/#number-selector
+   */
+  max: NumericValue;
+
+  /**
+   * The minimal user-settable number value.
+   * https://www.home-assistant.io/docs/blueprint/selectors/#number-selector
+   */
+  min: NumericValue;
+
+  /**
+   * This can be either box or slider mode.
+   * https://www.home-assistant.io/docs/blueprint/selectors/#number-selector
+   */
+  mode: "slider";
+}
+
+interface NumberBoxOptions extends NumberSelectorOptions {
+  /**
+   * The maximum user-settable number value.
+   * https://www.home-assistant.io/docs/blueprint/selectors/#number-selector
+   */
+  max?: NumericValue;
+
+  /**
+   * The minimal user-settable number value.
+   * https://www.home-assistant.io/docs/blueprint/selectors/#number-selector
+   */
+  min?: NumericValue;
+
+  /**
+   * This can be either box or slider mode.
+   * https://www.home-assistant.io/docs/blueprint/selectors/#number-selector
+   */
+  mode?: "box";
+}
+
+/** Without a mode, it's a slider if it has both ends, and otherwise a box */
 export interface NumberSelector {
   /**
    * The number selector shows either a number input or a slider input, that allows the user to specify a numeric value.
    * https://www.home-assistant.io/docs/blueprint/selectors/#number-selector
    */
-  number: {
-    /**
-     * Shows the value, but doesn't allow changing it.
-     */
-    read_only?: BooleanValue;
-
-    /**
-     * The maximum user-settable number value.
-     * https://www.home-assistant.io/docs/blueprint/selectors/#number-selector
-     */
-    max?: number | string;
-
-    /**
-     * The minimal user-settable number value.
-     * https://www.home-assistant.io/docs/blueprint/selectors/#number-selector
-     */
-    min?: number | string;
-
-    /**
-     * This can be either box or slider mode.
-     * https://www.home-assistant.io/docs/blueprint/selectors/#number-selector
-     */
-    mode?: "box" | "slider";
-
-    /**
-     * The step value of the number value.
-     * https://www.home-assistant.io/docs/blueprint/selectors/#number-selector
-     */
-    step?: number | "any";
-
-    /**
-     * Unit of measurement in which the number value is expressed in.
-     * https://www.home-assistant.io/docs/blueprint/selectors/#number-selector
-     */
-    unit_of_measurement?: string;
-
-    /**
-     * Translation key for internationalization support.
-     * https://www.home-assistant.io/docs/blueprint/selectors/#number-selector
-     */
-    translation_key?: string;
-  } | null;
+  number: NumberSliderOptions | NumberBoxOptions | null;
 }
 
 export interface ObjectSelector {
