@@ -63,6 +63,8 @@ When connected with your Home Assistant server, entity IDs and actions will be a
 
 Most of the scheme's of Home Assistant will be validated and things like properties, values and enums will be auto-completed. This extension understands the behaviour of Home Assistant '!include...' behaviour and use this to provide scoped validation for all your files.
 
+Files in `blueprints/automation`, `blueprints/script`, `blueprints/template`, `automations` and `custom_sentences` in your configuration folder are validated too, even if nothing includes them.
+
 <img src="https://raw.githubusercontent.com/blowndotnet/vscode-ha-config/dev/assets/schema_validation_completion.gif">
 
 Deprecation Warnings:
@@ -91,7 +93,7 @@ Commands allow you to quickly interact with Home Assistant! Find them using Cmd+
 
 ## Checks by your Home Assistant instance
 
-When connected, the extension has Home Assistant itself check the triggers, conditions and actions of automations, scripts and trigger-based template entities as you edit them, and shows its errors in the editor. Blocks that use `!secret`, `!include` or other tags, and blueprints, aren't checked. Turn this off with the `vscode-ha-config.validateWithHomeAssistant` setting.
+When connected, the extension has Home Assistant itself check the triggers, conditions and actions of automations, scripts and trigger-based template entities as you edit them, and shows its errors in the editor. Blocks that use `!secret`, `!include` or other tags, and blueprints, aren't checked by your instance, only against the extension's schemas. Turn this off with the `vscode-ha-config.validateWithHomeAssistant` setting.
 
 ## Ignoring validation warnings
 
