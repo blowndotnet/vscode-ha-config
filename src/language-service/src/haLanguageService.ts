@@ -163,6 +163,27 @@ export class HomeAssistantLanguageService {
     return fixRefs(schema, "root", 0);
   }
 
+  /**
+   * Makes the YAML language service accept Home Assistant's tags, such as !input. Files can be
+   * opened and checked before findAndApplySchemas is done, as it needs all files discovered
+   * first, and without this every tag in them would be reported as unresolved.
+   */
+  public applySettingsWithoutSchemas = (): void => {
+    this.configureYaml([]);
+  };
+
+  private configureYaml(schemas: LanguageSettings["schemas"]): void {
+    this.yamlLanguageService.configure({
+      validate: true,
+      customTags: this.getValidYamlTags(),
+      completion: true,
+      format: true,
+      hover: true,
+      isKubernetes: false,
+      schemas,
+    } as LanguageSettings);
+  }
+
   public findAndApplySchemas = async (): Promise<void> => {
     try {
       const haFiles = this.haConfig.getAllFiles();
@@ -179,15 +200,7 @@ export class HomeAssistantLanguageService {
         schema: schemaContribution.schema ? this.fixCircularRefsInSchema(schemaContribution.schema) : schemaContribution.schema,
       }));
 
-      this.yamlLanguageService.configure({
-        validate: true,
-        customTags: this.getValidYamlTags(),
-        completion: true,
-        format: true,
-        hover: true,
-        isKubernetes: false,
-        schemas: fixedSchemas,
-      } as LanguageSettings);
+      this.configureYaml(fixedSchemas);
 
       this.diagnoseAllFiles();
     } catch (error) {

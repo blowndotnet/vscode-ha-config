@@ -103,6 +103,8 @@ connection.onInitialize(async (params) => {
     },
     configurationService,
   );
+  // Files are checked as soon as they're opened, which can be before they're discovered
+  homeAsisstantLanguageService.applySettingsWithoutSchemas();
 
   // Setup handlers to notify client about connection status
   haConnection.onConnectionEstablished = (info) => {
