@@ -20,9 +20,19 @@ suite("Entity and Service Completion Tests", () => {
     );
   }
   
-  // Create or update a test file with entity/service references
+  // Each test has its own file. Rewriting one that's open empties it for a moment, and VS Code can
+  // reload it just then, or only later: completions would be for no text, or the previous test's
+  const testFiles: string[] = [];
+
+  suiteTeardown(async () => {
+    await vscode.commands.executeCommand("workbench.action.closeAllEditors");
+    await Promise.all(testFiles.map((file) => fs.rm(file, { force: true })));
+  });
+
+  // Create a test file with entity/service references
   async function createTestFile(content: string): Promise<vscode.TextDocument> {
-    const testFilePath = path.join(workspacePath, "test-completion.yaml");
+    const testFilePath = path.join(workspacePath, `test-completion-${testFiles.length + 1}.yaml`);
+    testFiles.push(testFilePath);
     await fs.writeFile(testFilePath, content);
     const document = await vscode.workspace.openTextDocument(testFilePath);
     await vscode.window.showTextDocument(document);
