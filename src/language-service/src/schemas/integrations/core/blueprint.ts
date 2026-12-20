@@ -5,14 +5,11 @@
  * - https://github.com/home-assistant/core/blob/dev/homeassistant/components/blueprint/models.py
  * - https://github.com/home-assistant/core/blob/dev/homeassistant/components/blueprint/schemas.py
  */
-import { 
-  BinarySensorItem, 
-  SensorItem
-} from "./template";
+import { Item as TemplateItem } from "./template";
 import { Selector } from "../selectors";
 import { AutomationItem } from "./automation";
 import { ScriptItem } from "./script";
-import { Data } from "../../types";
+import { BooleanValue } from "../../types";
 
 export type Domain = "blueprint";
 export type Schema = null;
@@ -33,29 +30,12 @@ export interface ScriptBlueprint extends ScriptItem {
   blueprint: Blueprint;
 }
 
-export interface TemplateBlueprint {
+export interface TemplateBlueprint extends TemplateItem {
   /**
    * The blueprint schema.
    * https://www.home-assistant.io/docs/blueprint/schema/#the-blueprint-schema
    */
   blueprint: Blueprint;
-
-  /**
-   * Variables that will be available inside your state definition.
-   */
-  variables?: Data;
-
-  /**
-   * The sensor definition. See template sensor documentation.
-   * https://www.home-assistant.io/integrations/template/#sensor
-   */
-  sensor?: SensorItem;
-
-  /**
-   * The binary sensor definition. See template binary sensor documentation.
-   * https://www.home-assistant.io/integrations/template/#binary-sensor
-   */
-  binary_sensor?: BinarySensorItem;
 }
 
 interface Blueprint {
@@ -92,7 +72,7 @@ interface Blueprint {
    * https://www.home-assistant.io/docs/blueprint/schema/#input
    */
   input?: {
-    [key: string]: BlueprintInputSchema | BlueprintInputSectionSchema;
+    [key: string]: BlueprintInputSchema | BlueprintInputSectionSchema | null;
   };
 
   /**
@@ -106,6 +86,36 @@ interface Blueprint {
    */
   source_url?: string;
 }
+
+type InputValue = string | number | boolean;
+
+/**
+ * Source: https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/field_visibility.py
+ */
+type VisibleCondition =
+  | {
+    /**
+     * The input whose value is compared.
+     */
+    field: string;
+    operator?: "eq" | "not_eq";
+    value: InputValue;
+  }
+  | {
+    /**
+     * The input whose value is compared.
+     */
+    field: string;
+    operator: "in" | "not_in";
+    value: InputValue[];
+  }
+  | {
+    /**
+     * The input that must, or must not, be filled in.
+     */
+    field: string;
+    operator: "exists" | "not_exists";
+  };
 
 interface BlueprintInputSchema {
   /**
@@ -131,6 +141,12 @@ interface BlueprintInputSchema {
    * https://www.home-assistant.io/docs/blueprint/schema/#default
    */
   selector?: Selector;
+
+  /**
+   * Whether to show this in the UI, or the conditions on other inputs under which to show it. Several conditions must all match.
+   * https://www.home-assistant.io/docs/blueprint/schema/#visible
+   */
+  visible?: BooleanValue | VisibleCondition | VisibleCondition[];
 }
 
 interface BlueprintInputSectionSchema {
@@ -156,14 +172,20 @@ interface BlueprintInputSectionSchema {
    * If true, the section will be collapsed by default. Useful for optional or less important inputs. All collapsed inputs must also have a defined default before they can be hidden.
    * https://www.home-assistant.io/docs/blueprint/schema/#collapsed
    */
-  collapsed?: boolean;
+  collapsed?: BooleanValue;
+
+  /**
+   * Whether to show this in the UI, or the conditions on other inputs under which to show it. Several conditions must all match.
+   * https://www.home-assistant.io/docs/blueprint/schema/#visible
+   */
+  visible?: BooleanValue | VisibleCondition | VisibleCondition[];
 
   /**
    * A dictionary of defined user inputs within this section.
    * https://www.home-assistant.io/docs/blueprint/schema/#input
    */
-  input: {
-    [key: string]: BlueprintInputSchema;
+  input?: {
+    [key: string]: BlueprintInputSchema | null;
   };
 }
 

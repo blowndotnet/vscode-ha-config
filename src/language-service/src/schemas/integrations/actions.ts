@@ -4,13 +4,16 @@
  */
 import {
   Area,
+  BooleanOrTemplate,
+  BooleanValue,
   Data,
+  DynamicTemplate,
   Entities,
+  Entity,
   Floor,
   IncludeList,
   Integer,
   Label,
-  LegacySyntax,
   SceneEntity,
   Template,
   TimePeriod,
@@ -54,13 +57,13 @@ export interface ChooseAction extends ActionMetadata {
    * Every individual action can be disabled, without removing it.
    * https://www.home-assistant.io/docs/scripts/#disabling-an-action
    */
-  enabled?: boolean;
+  enabled?: BooleanOrTemplate;
 
   /**
    * Set it to true if you’d like to continue the action sequence, regardless of whether that action encounters an error.
    * https://www.home-assistant.io/docs/scripts/#continuing-on-error
    */
-  continue_on_error?: boolean;
+  continue_on_error?: BooleanValue;
 
   /**
    * This action allows you to select a sequence of other actions from a list of sequences.
@@ -85,7 +88,7 @@ export interface ChooseActionItem extends ActionMetadata {
    * Every individual action can be disabled, without removing it.
    * https://www.home-assistant.io/docs/scripts/#disabling-an-action
    */
-  enabled?: boolean;
+  enabled?: BooleanOrTemplate;
   /**
    * Only preform the sequence of actions if this condition/these conditions match.
    * https://www.home-assistant.io/docs/scripts/#choose-a-group-of-actions
@@ -109,13 +112,13 @@ export interface DelayAction extends ActionMetadata {
    * Every individual action can be disabled, without removing it.
    * https://www.home-assistant.io/docs/scripts/#disabling-an-action
    */
-  enabled?: boolean;
+  enabled?: BooleanOrTemplate;
 
   /**
    * Set it to true if you’d like to continue the action sequence, regardless of whether that action encounters an error.
    * https://www.home-assistant.io/docs/scripts/#continuing-on-error
    */
-  continue_on_error?: boolean;
+  continue_on_error?: BooleanValue;
 
   /**
    * Delays are useful for temporarily suspending your script and start it at a later moment.
@@ -138,13 +141,13 @@ export interface DeviceAction extends ActionMetadata {
    * Every individual action can be disabled, without removing it.
    * https://www.home-assistant.io/docs/scripts/#disabling-an-action
    */
-  enabled?: boolean;
+  enabled?: BooleanOrTemplate;
 
   /**
    * Set it to true if you’d like to continue the action sequence, regardless of whether that action encounters an error.
    * https://www.home-assistant.io/docs/scripts/#continuing-on-error
    */
-  continue_on_error?: boolean;
+  continue_on_error?: BooleanValue;
 
   /**
    * The internal ID of the device to execute an action on.
@@ -169,13 +172,13 @@ export interface EventAction extends ActionMetadata {
    * Every individual action can be disabled, without removing it.
    * https://www.home-assistant.io/docs/scripts/#disabling-an-action
    */
-  enabled?: boolean;
+  enabled?: BooleanOrTemplate;
 
   /**
    * Set it to true if you’d like to continue the action sequence, regardless of whether that action encounters an error.
    * https://www.home-assistant.io/docs/scripts/#continuing-on-error
    */
-  continue_on_error?: boolean;
+  continue_on_error?: BooleanValue;
 
   /**
    * The event name to fire.
@@ -193,8 +196,9 @@ export interface EventAction extends ActionMetadata {
   /**
    * You can use templates directly in the event_data parameter, replace "event_data_template" with just "event_data".
    * https://www.home-assistant.io/docs/scripts/#fire-an-event
+   * @doNotSuggest true
    */
-  event_data_template?: LegacySyntax;
+  event_data_template?: Data;
 }
 
 export interface IfAction extends ActionMetadata {
@@ -207,13 +211,13 @@ export interface IfAction extends ActionMetadata {
    * Every individual action can be disabled, without removing it.
    * https://www.home-assistant.io/docs/scripts/#disabling-an-action
    */
-  enabled?: boolean;
+  enabled?: BooleanOrTemplate;
 
   /**
    * Set it to true if you’d like to continue the action sequence, regardless of whether that action encounters an error.
    * https://www.home-assistant.io/docs/scripts/#continuing-on-error
    */
-  continue_on_error?: boolean;
+  continue_on_error?: BooleanValue;
 
   /**
    * This action allows you to select a sequence of other actions from a list of sequences.
@@ -244,13 +248,13 @@ export interface ParallelAction extends ActionMetadata {
    * Every individual action can be disabled, without removing it.
    * https://www.home-assistant.io/docs/scripts/#disabling-an-action
    */
-  enabled?: boolean;
+  enabled?: BooleanOrTemplate;
 
   /**
    * Set it to true if you’d like to continue the action sequence, regardless of whether that action encounters an error.
    * https://www.home-assistant.io/docs/scripts/#continuing-on-error
    */
-  continue_on_error?: boolean;
+  continue_on_error?: BooleanValue;
 
   /**
    * The sequence of actions to run in parallel.
@@ -269,13 +273,13 @@ export interface RepeatAction extends ActionMetadata {
    * Every individual action can be disabled, without removing it.
    * https://www.home-assistant.io/docs/scripts/#disabling-an-action
    */
-  enabled?: boolean;
+  enabled?: BooleanOrTemplate;
 
   /**
    * Set it to true if you’d like to continue the action sequence, regardless of whether that action encounters an error.
    * https://www.home-assistant.io/docs/scripts/#continuing-on-error
    */
-  continue_on_error?: boolean;
+  continue_on_error?: BooleanValue;
 
   /**
    * This action allows you to repeat a sequence of other actions.
@@ -324,13 +328,13 @@ export interface SceneAction extends ActionMetadata {
    * Every individual action can be disabled, without removing it.
    * https://www.home-assistant.io/docs/scripts/#disabling-an-action
    */
-  enabled?: boolean;
+  enabled?: BooleanOrTemplate;
 
   /**
    * Set it to true if you’d like to continue the action sequence, regardless of whether that action encounters an error.
    * https://www.home-assistant.io/docs/scripts/#continuing-on-error
    */
-  continue_on_error?: boolean;
+  continue_on_error?: BooleanValue;
 
   /**
    * Activate a scene.
@@ -354,13 +358,13 @@ export interface SequenceAction extends ActionMetadata {
    * Every individual action can be disabled, without removing it.
    * https://www.home-assistant.io/docs/scripts/#disabling-an-action
    */
-  enabled?: boolean;
+  enabled?: BooleanOrTemplate;
 
   /**
    * Set it to true if you’d like to continue the action sequence, regardless of whether that action encounters an error.
    * https://www.home-assistant.io/docs/scripts/#continuing-on-error
    */
-  continue_on_error?: boolean;
+  continue_on_error?: BooleanValue;
 
   /**
    * The sequence of actions to run in serial
@@ -380,18 +384,19 @@ export interface ServiceAction extends ActionMetadata {
    * Every individual action can be disabled, without removing it.
    * https://www.home-assistant.io/docs/scripts/#disabling-an-action
    */
-  enabled?: boolean;
+  enabled?: BooleanOrTemplate;
 
   /**
    * Set it to true if you’d like to continue the action sequence, regardless of whether that action encounters an error.
    * https://www.home-assistant.io/docs/scripts/#continuing-on-error
    */
-  continue_on_error?: boolean;
+  continue_on_error?: BooleanValue;
 
   /**
    * Legacy syntax, use "action" instead.
+   * @doNotSuggest true
    */
-  service?: LegacySyntax;
+  service?: string;
 
   /**
    * The most important action is to call an action.
@@ -402,8 +407,9 @@ export interface ServiceAction extends ActionMetadata {
   /**
    * You can use templates directly in the service parameter, replace "service_template" with just "service".
    * https://www.home-assistant.io/docs/scripts/service-calls/#use-templates-to-decide-which-service-to-call
+   * @doNotSuggest true
    */
-  service_template?: LegacySyntax;
+  service_template?: string;
 
   /**
    * Specify other parameters beside the entity to target. For example, the light turn on service allows specifying the brightness.
@@ -414,8 +420,9 @@ export interface ServiceAction extends ActionMetadata {
   /**
    * You can use templates directly in the data parameter, replace "data_template" with just "data".
    * https://www.home-assistant.io/docs/scripts/service-calls/#use-templates-to-determine-the-attributes
+   * @doNotSuggest true
    */
-  data_template?: LegacySyntax;
+  data_template?: Data | Template;
 
   /**
    * The entity (or entities) to execute this service call on.
@@ -433,7 +440,7 @@ export interface ServiceAction extends ActionMetadata {
          * The entity (or entities) to execute this service call on.
          * https://www.home-assistant.io/docs/scripts/service-calls
          */
-      entity_id?: Entities | "all" | "none" | null | Template;
+      entity_id?: Entities | (Entity | DynamicTemplate)[] | "all" | "none" | null | Template;
 
       /**
          * The device (or devices) to execute this service call on.
@@ -483,13 +490,13 @@ export interface SetConversationResponseAction extends ActionMetadata {
    * Every individual action can be disabled, without removing it.
    * https://www.home-assistant.io/docs/scripts/#disabling-an-action
    */
-  enabled?: boolean;
+  enabled?: BooleanOrTemplate;
 
   /**
    * Set it to true if you’d like to continue the action sequence, regardless of whether that action encounters an error.
    * https://www.home-assistant.io/docs/scripts/#continuing-on-error
    */
-  continue_on_error?: boolean;
+  continue_on_error?: BooleanValue;
 
   /**
    * The response Assist gives when a conversation trigger started the automation. A template, or null for no response.
@@ -509,7 +516,7 @@ export interface StopAction extends ActionMetadata {
    * Every individual action can be disabled, without removing it.
    * https://www.home-assistant.io/docs/scripts/#disabling-an-action
    */
-  enabled?: boolean;
+  enabled?: BooleanOrTemplate;
 
   /**
    * Stop a automation or script sequence. Provide a text with a reason for stopping.
@@ -521,7 +528,7 @@ export interface StopAction extends ActionMetadata {
    * Set to true, if we are stopping with an error / because of unexpected behavior
    * https://www.home-assistant.io/docs/scripts/#stopping-a-script-sequence
    */
-  error?: boolean;
+  error?: BooleanValue;
 
   /**
    * Add a response_variable to pass a variable of key/value pairs back to an automation or script
@@ -540,13 +547,13 @@ export interface WaitForTriggerAction extends ActionMetadata {
    * Every individual action can be disabled, without removing it.
    * https://www.home-assistant.io/docs/scripts/#disabling-an-action
    */
-  enabled?: boolean;
+  enabled?: BooleanOrTemplate;
 
   /**
    * Set it to true if you’d like to continue the action sequence, regardless of whether that action encounters an error.
    * https://www.home-assistant.io/docs/scripts/#continuing-on-error
    */
-  continue_on_error?: boolean;
+  continue_on_error?: BooleanValue;
 
   /**
    * The trigger to wait for, before continuing execution of the script.
@@ -564,7 +571,7 @@ export interface WaitForTriggerAction extends ActionMetadata {
    * Continue the execute of the action sequence on time out or not.
    * https://www.home-assistant.io/docs/scripts/#wait-for-trigger
    */
-  continue_on_timeout?: boolean;
+  continue_on_timeout?: BooleanValue;
 }
 
 export interface WaitTemplateAction extends ActionMetadata {
@@ -577,13 +584,13 @@ export interface WaitTemplateAction extends ActionMetadata {
    * Every individual action can be disabled, without removing it.
    * https://www.home-assistant.io/docs/scripts/#disabling-an-action
    */
-  enabled?: boolean;
+  enabled?: BooleanOrTemplate;
 
   /**
    * Set it to true if you’d like to continue the action sequence, regardless of whether that action encounters an error.
    * https://www.home-assistant.io/docs/scripts/#continuing-on-error
    */
-  continue_on_error?: boolean;
+  continue_on_error?: BooleanValue;
 
   /**
    * Wait until some things are complete.
@@ -601,7 +608,7 @@ export interface WaitTemplateAction extends ActionMetadata {
    * Continue the execute of the action sequence on time out or not.
    * https://www.home-assistant.io/docs/scripts/#wait
    */
-  continue_on_timeout?: boolean;
+  continue_on_timeout?: BooleanValue;
 }
 
 export interface VariablesAction extends ActionMetadata {
@@ -614,13 +621,13 @@ export interface VariablesAction extends ActionMetadata {
    * Every individual action can be disabled, without removing it.
    * https://www.home-assistant.io/docs/scripts/#disabling-an-action
    */
-  enabled?: boolean;
+  enabled?: BooleanOrTemplate;
 
   /**
    * Set it to true if you’d like to continue the action sequence, regardless of whether that action encounters an error.
    * https://www.home-assistant.io/docs/scripts/#continuing-on-error
    */
-  continue_on_error?: boolean;
+  continue_on_error?: BooleanValue;
 
   /**
    * The variable command allows you to set/override variables that will be accessible by templates in actions after it.

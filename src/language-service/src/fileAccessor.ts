@@ -4,6 +4,8 @@ export interface FolderScanOptions {
   topLevelOnly?: boolean;
   /** Names of folders not to look in, at any depth */
   skipFolders?: ReadonlySet<string>;
+  /** The folder may be missing: don't log that */
+  optional?: boolean;
 }
 
 export interface FileAccessor {

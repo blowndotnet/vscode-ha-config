@@ -10,10 +10,8 @@ import {
   IncludeList,
   Input,
   InputDatetimeEntity,
-  InputNumberEntity,
   Integer,
   IntegrationTriggerOrCondition,
-  NumberEntity,
   PersonEntities,
   SensorEntity,
   State,
@@ -22,6 +20,8 @@ import {
   Time,
   TimePeriod,
   ZoneEntities,
+  NumericThreshold,
+  BooleanOrTemplate,
 } from "../types";
 
 export type Weekday = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";
@@ -69,7 +69,7 @@ export interface IntegrationCondition extends ConditionMetadata {
    * Every individual condition can be disabled, without removing it.
    * https://www.home-assistant.io/docs/scripts/conditions/#disabling-a-condition
    */
-  enabled?: boolean | Template;
+  enabled?: BooleanOrTemplate;
 
   /**
    * The integration and name of the condition, for example temperature.is_value.
@@ -97,7 +97,7 @@ export interface ShorthandCondition extends ConditionMetadata {
    * Every individual condition can be disabled, without removing it.
    * https://www.home-assistant.io/docs/scripts/conditions/#disabling-a-condition
    */
-  enabled?: boolean;
+  enabled?: BooleanOrTemplate;
 
   /**
    * The template condition has a shorthand notation that can be used to make your scripts and automations shorter.
@@ -116,7 +116,7 @@ export interface AndCondition extends ConditionMetadata {
    * Every individual condition can be disabled, without removing it.
    * https://www.home-assistant.io/docs/scripts/conditions/#disabling-a-condition
    */
-  enabled?: boolean;
+  enabled?: BooleanOrTemplate;
 
   /**
    * Test multiple conditions in one condition statement. Passes if all embedded conditions are valid.
@@ -140,7 +140,7 @@ export interface AndShorthandCondition extends ConditionMetadata {
    * Every individual condition can be disabled, without removing it.
    * https://www.home-assistant.io/docs/scripts/conditions/#disabling-a-condition
    */
-  enabled?: boolean;
+  enabled?: BooleanOrTemplate;
 
   /**
    * Test multiple conditions in one condition statement. Passes if all embedded conditions are valid.
@@ -161,7 +161,7 @@ export interface DeviceCondition extends ConditionMetadata {
    * Every individual condition can be disabled, without removing it.
    * https://www.home-assistant.io/docs/scripts/conditions/#disabling-a-condition
    */
-  enabled?: boolean;
+  enabled?: BooleanOrTemplate;
 
   /**
    * Device conditions encompass a set of properties that are defined by an integration.
@@ -189,7 +189,7 @@ export interface NotCondition extends ConditionMetadata {
    * Every individual condition can be disabled, without removing it.
    * https://www.home-assistant.io/docs/scripts/conditions/#disabling-a-condition
    */
-  enabled?: boolean;
+  enabled?: BooleanOrTemplate;
 
   /**
    * Test multiple conditions in one condition statement. Passes if all embedded conditions are not valid.
@@ -214,7 +214,7 @@ export interface NotShorthandCondition extends ConditionMetadata {
    * Every individual condition can be disabled, without removing it.
    * https://www.home-assistant.io/docs/scripts/conditions/#disabling-a-condition
    */
-  enabled?: boolean;
+  enabled?: BooleanOrTemplate;
   /**
    * Test multiple conditions in one condition statement. Passes if all embedded conditions are not valid.
    * https://www.home-assistant.io/docs/scripts/conditions/#not-condition
@@ -231,7 +231,7 @@ export interface NumericStateCondition extends ConditionMetadata {
    * Every individual condition can be disabled, without removing it.
    * https://www.home-assistant.io/docs/scripts/conditions/#disabling-a-condition
    */
-  enabled?: boolean;
+  enabled?: BooleanOrTemplate;
 
   /**
    * This type of condition attempts to parse the state of the specified entity as a number, and triggers if the value matches the thresholds.
@@ -243,13 +243,13 @@ export interface NumericStateCondition extends ConditionMetadata {
    * Passes if the numeric state of the given entity (or entities) is above the given threshold.
    * https://www.home-assistant.io/docs/scripts/conditions/#numeric-state-condition
    */
-  above?: number | InputNumberEntity | NumberEntity | SensorEntity;
+  above?: NumericThreshold;
 
   /**
    * Passes if the numeric state of the given entity (or entities) is below the given threshold.
    * https://www.home-assistant.io/docs/scripts/conditions/#numeric-state-condition
    */
-  below?: number | InputNumberEntity | NumberEntity | SensorEntity;
+  below?: NumericThreshold;
 
   /**
    * The entity ID or list of entity IDs to test the numeric state against.
@@ -279,7 +279,7 @@ export interface OrCondition extends ConditionMetadata {
    * Every individual condition can be disabled, without removing it.
    * https://www.home-assistant.io/docs/scripts/conditions/#disabling-a-condition
    */
-  enabled?: boolean;
+  enabled?: BooleanOrTemplate;
 
   /**
    * Test multiple conditions in one condition statement. Passes if any embedded condition is valid.
@@ -304,7 +304,7 @@ export interface OrShorthandCondition extends ConditionMetadata {
    * Every individual condition can be disabled, without removing it.
    * https://www.home-assistant.io/docs/scripts/conditions/#disabling-a-condition
    */
-  enabled?: boolean;
+  enabled?: BooleanOrTemplate;
   /**
    * Test multiple conditions in one condition statement. Passes if any embedded condition is valid.
    * https://www.home-assistant.io/docs/scripts/conditions/#or-condition
@@ -322,7 +322,7 @@ export interface StateCondition extends ConditionMetadata {
    * Every individual condition can be disabled, without removing it.
    * https://www.home-assistant.io/docs/scripts/conditions/#disabling-a-condition
    */
-  enabled?: boolean;
+  enabled?: BooleanOrTemplate;
   /**
    * Tests if an entity (or entities) is in a specified state.
    * https://www.home-assistant.io/docs/scripts/conditions/#state-condition
@@ -370,7 +370,7 @@ export interface SunCondition extends ConditionMetadata {
    * Every individual condition can be disabled, without removing it.
    * https://www.home-assistant.io/docs/scripts/conditions/#disabling-a-condition
    */
-  enabled?: boolean;
+  enabled?: BooleanOrTemplate;
   /**
    * The sun state can be used to test if the sun has set or risen.
    * https://www.home-assistant.io/docs/scripts/conditions/#sun-condition
@@ -414,7 +414,7 @@ export interface TemplateCondition extends ConditionMetadata {
    * Every individual condition can be disabled, without removing it.
    * https://www.home-assistant.io/docs/scripts/conditions/#disabling-a-condition
    */
-  enabled?: boolean;
+  enabled?: BooleanOrTemplate;
   /**
    * The template condition tests if the given template renders a value equal to true. This is achieved by having the template result in a true boolean expression or by having the template render ‘true’.
    * https://www.home-assistant.io/docs/scripts/conditions/#template-condition
@@ -438,7 +438,7 @@ export interface TimeCondition extends ConditionMetadata {
    * Every individual condition can be disabled, without removing it.
    * https://www.home-assistant.io/docs/scripts/conditions/#disabling-a-condition
    */
-  enabled?: boolean;
+  enabled?: BooleanOrTemplate;
   /**
    * The time condition can test if it is after a specified time, before a specified time or if it is a certain day of the week.
    * https://www.home-assistant.io/docs/scripts/conditions/#time-condition
@@ -480,7 +480,7 @@ export interface TriggerCondition extends ConditionMetadata {
    * Every individual condition can be disabled, without removing it.
    * https://www.home-assistant.io/docs/scripts/conditions/#disabling-a-condition
    */
-  enabled?: boolean;
+  enabled?: BooleanOrTemplate;
   /**
    * The trigger condition can test if this automation was triggered by a specific trigger.
    * https://www.home-assistant.io/docs/scripts/conditions/#trigger-condition
@@ -506,7 +506,7 @@ export interface ZoneCondition extends ConditionMetadata {
    * Every individual condition can be disabled, without removing it.
    * https://www.home-assistant.io/docs/scripts/conditions/#disabling-a-condition
    */
-  enabled?: boolean;
+  enabled?: BooleanOrTemplate;
 
   /**
    * The entity ID(s) of the device tracker(s).

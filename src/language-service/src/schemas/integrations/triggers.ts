@@ -5,7 +5,6 @@
 import {
   Data,
   Entities,
-  InputNumberEntity,
   Template,
   TimePeriod,
   ZoneEntity,
@@ -13,15 +12,16 @@ import {
   PersonEntities,
   ZoneEntities,
   InputDatetimeEntity,
-  NumberEntity,
   SensorEntity,
   CalendarEntity,
-  LegacySyntax,
   IntegrationTriggerOrCondition,
   Target,
+  BooleanOrTemplate,
+  NumericThreshold,
+  IncludeList,
+  BooleanValue,
 } from "../types";
 
-import { WebOSTvTrigger } from "./core/webostv";
 import { KnxTelegramTrigger } from "./core/knx";
 import type { Weekday } from "./conditions";
 
@@ -36,6 +36,9 @@ interface TriggerMetadata {
 export type Trigger =
   | CalendarTrigger
   | IntegrationTrigger
+  | IntegrationTriggerWithPlatform
+  | IntegrationTriggerWithFields
+  | IntegrationTriggerWithFieldsAndPlatform
   | ConversationTrigger
   | DeviceTrigger
   | EventTrigger
@@ -51,8 +54,8 @@ export type Trigger =
   | TemplateTrigger
   | TimeTrigger
   | TimePatternTrigger
+  | TriggerList
   | WebhookTrigger
-  | WebOSTvTrigger
   | ZoneTrigger;
 
 type EventType =
@@ -85,7 +88,7 @@ type PersistentNotificationUpdateType = "added" | "updated" | "removed";
  * They select what to watch with target, and take their settings from options.
  * Source: https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/trigger/models.py
  */
-interface IntegrationTrigger extends TriggerMetadata {
+interface IntegrationTriggerBase extends TriggerMetadata {
   /**
    * Alias for the trigger.
    */
@@ -95,7 +98,7 @@ interface IntegrationTrigger extends TriggerMetadata {
    * Every individual trigger in an automation can be disabled, without removing it.
    * https://www.home-assistant.io/docs/automation/trigger/#disabling-a-trigger
    */
-  enabled?: boolean | Template;
+  enabled?: BooleanOrTemplate;
 
   /**
    * An personal identifier for this trigger, that is passed into the trigger
@@ -103,11 +106,6 @@ interface IntegrationTrigger extends TriggerMetadata {
    * https://www.home-assistant.io/docs/automation/trigger/#trigger-id
    */
   id?: string;
-
-  /**
-   * The integration and name of the trigger, for example climate.hvac_mode_changed.
-   */
-  trigger: IntegrationTriggerOrCondition;
 
   /**
    * The entities, devices, areas, floors or labels the trigger watches.
@@ -126,6 +124,59 @@ interface IntegrationTrigger extends TriggerMetadata {
   variables?: Data;
 }
 
+interface IntegrationTrigger extends IntegrationTriggerBase {
+  /**
+   * The integration and name of the trigger, for example climate.hvac_mode_changed.
+   */
+  trigger: IntegrationTriggerOrCondition;
+}
+
+interface IntegrationTriggerWithPlatform extends IntegrationTriggerBase {
+  /**
+   * Legacy syntax, use "trigger" instead.
+   * @doNotSuggest true
+   */
+  platform: IntegrationTriggerOrCondition;
+}
+
+/**
+ * The triggers that integrations had before `target` and `options`: Home Assistant still accepts
+ * their settings next to `trigger`, for example `entity_id` for webostv.turn_on.
+ * @TJS-pattern ^(litejet|(lg_netcast|samsungtv|webostv|zwave_js)\.[a-z0-9_]+)$
+ */
+type TriggerWithFields = string;
+
+/**
+ * @TJS-additionalProperties true
+ */
+interface IntegrationTriggerWithFields extends IntegrationTriggerBase {
+  /**
+   * The integration and name of the trigger, for example webostv.turn_on.
+   */
+  trigger: TriggerWithFields;
+}
+
+/**
+ * @TJS-additionalProperties true
+ */
+interface IntegrationTriggerWithFieldsAndPlatform extends IntegrationTriggerBase {
+  /**
+   * Legacy syntax, use "trigger" instead.
+   * @doNotSuggest true
+   */
+  platform: TriggerWithFields;
+}
+
+/**
+ * A list of triggers inside the list of triggers, such as those a blueprint gets from an input
+ */
+interface TriggerList {
+  /**
+   * The triggers to add to the list.
+   */
+  triggers: Trigger | Trigger[] | IncludeList;
+}
+
 interface CalendarTrigger extends TriggerMetadata {
   /**
    * Alias for the calendar trigger.
@@ -140,14 +191,15 @@ interface CalendarTrigger extends TriggerMetadata {
 
   /**
    * Legacy syntax, use "trigger: calendar" instead.
+   * @doNotSuggest true
    */
-  platform?: LegacySyntax;
+  platform?: "calendar";
 
   /**
    * Every individual trigger in an automation can be disabled, without removing it.
    * https://www.home-assistant.io/docs/automation/trigger/#disabling-a-trigger
    */
-  enabled?: boolean;
+  enabled?: BooleanOrTemplate;
 
   /**
    * Trigger on start or end of the calendar event.
@@ -197,14 +249,15 @@ interface ConversationTrigger extends TriggerMetadata {
 
   /**
    * Legacy syntax, use "trigger: conversation" instead.
+   * @doNotSuggest true
    */
-  platform?: LegacySyntax;
+  platform?: "conversation";
 
   /**
    * Every individual trigger in an automation can be disabled, without removing it.
    * https://www.home-assistant.io/docs/automation/trigger/#disabling-a-trigger
    */
-  enabled?: boolean;
+  enabled?: BooleanOrTemplate;
 
   /**
    * A sentence or a list of sentences for this trigger.
@@ -246,14 +299,15 @@ interface DeviceTrigger extends TriggerMetadata {
 
   /**
    * Legacy syntax, use "trigger: device" instead.
+   * @doNotSuggest true
    */
-  platform?: LegacySyntax;
+  platform?: "device";
 
   /**
    * Every individual trigger in an automation can be disabled, without removing it.
    * https://www.home-assistant.io/docs/automation/trigger/#disabling-a-trigger
    */
-  enabled?: boolean;
+  enabled?: BooleanOrTemplate;
 
   /**
    * The internal ID of the device to trigger on
@@ -297,14 +351,15 @@ interface EventTrigger extends TriggerMetadata {
 
   /**
    * Legacy syntax, use "trigger: event" instead.
+   * @doNotSuggest true
    */
-  platform?: LegacySyntax;
+  platform?: "event";
 
   /**
    * Every individual trigger in an automation can be disabled, without removing it.
    * https://www.home-assistant.io/docs/automation/trigger/#disabling-a-trigger
    */
-  enabled?: boolean;
+  enabled?: BooleanOrTemplate;
 
   /**
    * Additional event context that has to match before triggering.
@@ -354,14 +409,15 @@ interface GeolocationTrigger extends TriggerMetadata {
 
   /**
    * Legacy syntax, use "trigger: geo_location" instead.
+   * @doNotSuggest true
    */
-  platform?: LegacySyntax;
+  platform?: "geo_location";
 
   /**
    * Every individual trigger in an automation can be disabled, without removing it.
    * https://www.home-assistant.io/docs/automation/trigger/#disabling-a-trigger
    */
-  enabled?: boolean;
+  enabled?: BooleanOrTemplate;
 
   /**
    * Trigger when the entity leaves or enters the zone defined.
@@ -411,14 +467,15 @@ interface HomeAssistantTrigger extends TriggerMetadata {
 
   /**
    * Legacy syntax, use "trigger: homeassistant" instead.
+   * @doNotSuggest true
    */
-  platform?: LegacySyntax;
+  platform?: "homeassistant";
 
   /**
    * Every individual trigger in an automation can be disabled, without removing it.
    * https://www.home-assistant.io/docs/automation/trigger/#disabling-a-trigger
    */
-  enabled?: boolean;
+  enabled?: BooleanOrTemplate;
 
   /**
    * Specified the event to listen to: Either the Home Assistant start or shutdown event.
@@ -456,14 +513,15 @@ interface MqttTrigger extends TriggerMetadata {
 
   /**
    * Legacy syntax, use "trigger: mqtt" instead.
+   * @doNotSuggest true
    */
-  platform?: LegacySyntax;
+  platform?: "mqtt";
 
   /**
    * Every individual trigger in an automation can be disabled, without removing it.
    * https://www.home-assistant.io/docs/automation/trigger/#disabling-a-trigger
    */
-  enabled?: boolean;
+  enabled?: BooleanOrTemplate;
 
   /**
    * The default payload encoding is ‘utf-8’.
@@ -530,14 +588,15 @@ interface NumericStateTrigger extends TriggerMetadata {
 
   /**
    * Legacy syntax, use "trigger: numeric_state" instead.
+   * @doNotSuggest true
    */
-  platform?: LegacySyntax;
+  platform?: "numeric_state";
 
   /**
    * Every individual trigger in an automation can be disabled, without removing it.
    * https://www.home-assistant.io/docs/automation/trigger/#disabling-a-trigger
    */
-  enabled?: boolean;
+  enabled?: BooleanOrTemplate;
 
   /**
    * The entity ID or list of entity IDs to monitor the numeric state for.
@@ -549,13 +608,13 @@ interface NumericStateTrigger extends TriggerMetadata {
    * Fire this trigger if the numeric state of the monitored entity (or entities) is changing from above to below the given threshold.
    * https://www.home-assistant.io/docs/automation/trigger/#numeric-state-trigger
    */
-  below?: number | InputNumberEntity | NumberEntity | SensorEntity;
+  below?: NumericThreshold;
 
   /**
    * Fire this trigger if the numeric state of the monitored entity (or entities) is changing from below to above the given threshold.
    * https://www.home-assistant.io/docs/automation/trigger/#numeric-state-trigger
    */
-  above?: number | InputNumberEntity | NumberEntity | SensorEntity;
+  above?: NumericThreshold;
 
   /**
    * An personal identifier for this trigger, that is passed into the trigger
@@ -605,14 +664,15 @@ interface PersistentNotificationTrigger extends TriggerMetadata {
 
   /**
    * Legacy syntax, use "trigger: persistent_notification" instead.
+   * @doNotSuggest true
    */
-  platform?: LegacySyntax;
+  platform?: "persistent_notification";
 
   /**
    * Every individual trigger in an automation can be disabled, without removing it.
    * https://www.home-assistant.io/docs/automation/trigger/#disabling-a-trigger
    */
-  enabled?: boolean;
+  enabled?: BooleanOrTemplate;
 
   /**
    * An personal identifier for this trigger, that is passed into the trigger
@@ -648,14 +708,15 @@ interface StateTrigger extends TriggerMetadata {
 
   /**
    * Legacy syntax, use "trigger: state" instead.
+   * @doNotSuggest true
    */
-  platform?: LegacySyntax;
+  platform?: "state";
 
   /**
    * Every individual trigger in an automation can be disabled, without removing it.
    * https://www.home-assistant.io/docs/automation/trigger/#disabling-a-trigger
    */
-  enabled?: boolean;
+  enabled?: BooleanOrTemplate;
 
   /**
    * The entity ID or list of entity IDs to monitor the state for.
@@ -729,14 +790,15 @@ interface SunTrigger extends TriggerMetadata {
 
   /**
    * Legacy syntax, use "trigger: device" instead.
+   * @doNotSuggest true
    */
-  platform?: LegacySyntax;
+  platform?: "sun";
 
   /**
    * Every individual trigger in an automation can be disabled, without removing it.
    * https://www.home-assistant.io/docs/automation/trigger/#disabling-a-trigger
    */
-  enabled?: boolean;
+  enabled?: BooleanOrTemplate;
 
   /**
    * The event to fire on, either on sunset or sunrise.
@@ -780,14 +842,15 @@ interface TemplateTrigger extends TriggerMetadata {
 
   /**
    * Legacy syntax, use "trigger: template" instead.
+   * @doNotSuggest true
    */
-  platform?: LegacySyntax;
+  platform?: "template";
 
   /**
    * Every individual trigger in an automation can be disabled, without removing it.
    * https://www.home-assistant.io/docs/automation/trigger/#disabling-a-trigger
    */
-  enabled?: boolean;
+  enabled?: BooleanOrTemplate;
 
   /**
    * An personal identifier for this trigger, that is passed into the trigger
@@ -849,14 +912,15 @@ interface TimeTrigger extends TriggerMetadata {
 
   /**
    * Legacy syntax, use "trigger: time" instead.
+   * @doNotSuggest true
    */
-  platform?: LegacySyntax;
+  platform?: "time";
 
   /**
    * Every individual trigger in an automation can be disabled, without removing it.
    * https://www.home-assistant.io/docs/automation/trigger/#disabling-a-trigger
    */
-  enabled?: boolean;
+  enabled?: BooleanOrTemplate;
 
   /**
    * When to trigger: a time of day ("13:30" or "13:30:00"), an input_datetime or sensor entity, an entity with an offset, or a limited template. Or a list mixing any of these.
@@ -903,14 +967,15 @@ interface TimePatternTrigger extends TriggerMetadata {
 
   /**
    * Legacy syntax, use "trigger: time_pattern" instead.
+   * @doNotSuggest true
    */
-  platform?: LegacySyntax;
+  platform?: "time_pattern";
 
   /**
    * Every individual trigger in an automation can be disabled, without removing it.
    * https://www.home-assistant.io/docs/automation/trigger/#disabling-a-trigger
    */
-  enabled?: boolean;
+  enabled?: BooleanOrTemplate;
 
   /**
    * An personal identifier for this trigger, that is passed into the trigger
@@ -963,14 +1028,15 @@ interface WebhookTrigger extends TriggerMetadata {
 
   /**
    * Legacy syntax, use "trigger: webhook" instead.
+   * @doNotSuggest true
    */
-  platform?: LegacySyntax;
+  platform?: "webhook";
 
   /**
    * Every individual trigger in an automation can be disabled, without removing it.
    * https://www.home-assistant.io/docs/automation/trigger/#disabling-a-trigger
    */
-  enabled?: boolean;
+  enabled?: BooleanOrTemplate;
 
   /**
    * An personal identifier for this trigger, that is passed into the trigger
@@ -997,13 +1063,13 @@ interface WebhookTrigger extends TriggerMetadata {
    * Controls to only allow local requests to trigger the webhook.
    * https://www.home-assistant.io/docs/automation/trigger/#webhook-trigger
    */
-  local_only?: boolean;
+  local_only?: BooleanValue;
 
   /**
    * Controls to only allow requests with a valid API password to trigger the webhook.
    * https://www.home-assistant.io/docs/automation/trigger/#webhook-trigger
    */
-  allowed_methods: AllowedMethods[];
+  allowed_methods?: AllowedMethods | AllowedMethods[];
 }
 
 interface ZoneTrigger extends TriggerMetadata {
@@ -1020,14 +1086,15 @@ interface ZoneTrigger extends TriggerMetadata {
 
   /**
    * Legacy syntax, use "trigger: zone" instead.
+   * @doNotSuggest true
    */
-  platform?: LegacySyntax;
+  platform?: "zone";
 
   /**
    * Every individual trigger in an automation can be disabled, without removing it.
    * https://www.home-assistant.io/docs/automation/trigger/#disabling-a-trigger
    */
-  enabled?: boolean;
+  enabled?: BooleanOrTemplate;
 
   /**
    * An personal identifier for this trigger, that is passed into the trigger
@@ -1080,14 +1147,15 @@ interface TagTrigger extends TriggerMetadata {
 
   /**
    * Legacy syntax, use "trigger: tag" instead.
+   * @doNotSuggest true
    */
-  platform?: LegacySyntax;
+  platform?: "tag";
 
   /**
    * Every individual trigger in an automation can be disabled, without removing it.
    * https://www.home-assistant.io/docs/automation/trigger/#disabling-a-trigger
    */
-  enabled?: boolean;
+  enabled?: BooleanOrTemplate;
 
   /**
    * An personal identifier for this trigger, that is passed into the trigger

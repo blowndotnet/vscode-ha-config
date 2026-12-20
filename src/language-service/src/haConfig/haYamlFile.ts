@@ -133,7 +133,7 @@ export class HomeAssistantYamlFile {
       }
 
       // Check for script definitions in format: script my_script:
-      if (currentPath.endsWith("/script") || 
+      if ((currentPath.startsWith("configuration.yaml/") && currentPath.endsWith("/script")) ||
           /^configuration\.yaml\/script\s+/.test(currentPath)) {
         this.collectScripts(node);
         return;

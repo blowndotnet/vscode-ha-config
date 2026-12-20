@@ -8,6 +8,8 @@ import { exit } from "process";
 const settings: TJS.PartialArgs = {
   required: true,
   noExtraProps: true,
+  // Read by yaml-language-server: the key is accepted, but not offered in completions
+  validationKeywords: ["doNotSuggest"],
 };
 
 const compilerOptions: TJS.CompilerOptions = {
@@ -24,6 +26,21 @@ if (!fs.existsSync(outputFolder)) {
 }
 
 const pathToSchemaMappings: PathToSchemaMapping[] = JSON.parse(filecontents);
+
+/**
+ * The patterns generated from template literal types have `.*` for a string, which doesn't match
+ * line breaks, so a template of several lines was reported
+ */
+function matchLineBreaks(schema: unknown): void {
+  if (typeof schema !== "object" || schema === null) {
+    return;
+  }
+  const definition = schema as Record<string, unknown>;
+  if (typeof definition.pattern === "string") {
+    definition.pattern = definition.pattern.replace(/(?<!\\)\.\*/g, "[\\s\\S]*");
+  }
+  Object.values(definition).forEach(matchLineBreaks);
+}
 
 /** The newest modification time of the schema sources: every .ts file here, and mappings.json */
 function newestSourceTime(folder: string): number {
@@ -93,6 +110,7 @@ if (process.argv[2] === "--quick" && schemasAreUpToDate()) {
       console.error("Schema generation failed");
       exit(1);
     }
+    matchLineBreaks(schema);
     fs.writeFileSync(
       path.join(outputFolder, mapping.file),
       JSON.stringify(schema),

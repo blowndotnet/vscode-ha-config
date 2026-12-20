@@ -3,6 +3,7 @@
  * Source: https://github.com/home-assistant/core/blob/dev/homeassistant/components/automation/__init__.py
  */
 import {
+  BooleanValue,
   Data,
   DynamicTemplate,
   IncludeList,
@@ -46,7 +47,13 @@ interface BaseItem {
    * In case automations need to be always enabled or disabled when Home Assistant starts, then you can set the initial_state in your automations. Otherwise, the previous state will be restored.
    * https://www.home-assistant.io/docs/automation/yaml/#initial_state
    */
-  initial_state?: boolean;
+  initial_state?: BooleanValue;
+
+  /**
+   * No longer has any effect.
+   * @doNotSuggest true
+   */
+  hide_entity?: BooleanValue;
 
   /**
    * For both queued and parallel modes, configuration option max controls the maximum number of runs that can be executing and/or queued up at a time. The default is 10.

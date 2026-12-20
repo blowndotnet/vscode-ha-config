@@ -2,7 +2,13 @@
  * Group integration
  * Source: https://github.com/home-assistant/core/blob/dev/homeassistant/components/automation/__init__.py
  */
-import { Data, IncludeNamed, IncludeList, PositiveInteger } from "../../types";
+import {
+  BooleanValue,
+  Data,
+  IncludeList,
+  IncludeNamed,
+  PositiveInteger,
+} from "../../types";
 import { Action } from "../actions";
 import { BlueprintUsage } from "./blueprint";
 import { Selector } from "../selectors";
@@ -96,7 +102,7 @@ interface Field {
    * Marks if this script parameter is an advanced usage parameter.
    * https://www.home-assistant.io/integrations/script/#advanced
    */
-  advanced?: boolean;
+  advanced?: BooleanValue;
 
   /**
    * The default value of this parameter field.
@@ -114,7 +120,7 @@ interface Field {
    * An example value for this script paramter.
    * https://www.home-assistant.io/integrations/script/#example
    */
-  example?: string;
+  example?: string | number | boolean;
 
   /**
    * The name of the script parameter field.
@@ -126,7 +132,7 @@ interface Field {
    * Marks if this script parameter is an advanced usage parameter.
    * https://www.home-assistant.io/integrations/script/#advanced
    */
-  required?: boolean;
+  required?: BooleanValue;
 
   /**
    * The UI selector to use for this script parameter field.

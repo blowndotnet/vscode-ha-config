@@ -33,10 +33,62 @@ export type LegacySyntax = any | any[];
 
 export type DeviceClasses =
   | DeviceClassesBinarySensor
+  | DeviceClassesButton
   | DeviceClassesCover
+  | DeviceClassesEvent
+  | DeviceClassesHumidifier
   | DeviceClassesMediaPlayer
   | DeviceClassesSensor
-  | DeviceClassesSwitch;
+  | DeviceClassesSwitch
+  | DeviceClassesUpdate
+  | DeviceClassesValve;
+
+/**
+ * Any text. A union of known values and `string` is just `string` to TypeScript: with this instead,
+ * the known values stay in the schema, and completions offer them
+ * @TJS-type string
+ */
+interface AnyText {
+  [key: string]: never;
+}
+
+/**
+ * The device class in a selector's filter. Home Assistant accepts any text: integrations have their
+ * own device classes
+ */
+export type DeviceClassFilter = DeviceClasses | AnyText;
+
+/**
+ * A number, also as text, or an entity whose state is the number
+ *
+ * @TJS-pattern ^(\s*[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?\s*|(input_number|number|sensor|zone)\.(?!_)[\da-z_]+(?<!_))$
+ */
+export type NumericThreshold = number | string;
+
+/**
+ * From: https://github.com/home-assistant/core/blob/dev/homeassistant/components/button/__init__.py
+ */
+export type DeviceClassesButton = "identify" | "restart" | "update";
+
+/**
+ * From: https://github.com/home-assistant/core/blob/dev/homeassistant/components/event/__init__.py
+ */
+export type DeviceClassesEvent = "button" | "doorbell" | "motion";
+
+/**
+ * From: https://github.com/home-assistant/core/blob/dev/homeassistant/components/humidifier/__init__.py
+ */
+export type DeviceClassesHumidifier = "dehumidifier" | "humidifier";
+
+/**
+ * From: https://github.com/home-assistant/core/blob/dev/homeassistant/components/update/__init__.py
+ */
+export type DeviceClassesUpdate = "firmware";
+
+/**
+ * From: https://github.com/home-assistant/core/blob/dev/homeassistant/components/valve/__init__.py
+ */
+export type DeviceClassesValve = "gas" | "water";
 
 /**
  * From: https://github.com/home-assistant/core/blob/dev/homeassistant/components/binary_sensor/__init__.py
@@ -50,6 +102,7 @@ export type DeviceClassesBinarySensor =
   | "door"
   | "garage_door"
   | "gas"
+  | "glass_break"
   | "heat"
   | "light"
   | "lock"
@@ -89,7 +142,7 @@ export type DeviceClassesCover =
 /**
  * From: https://github.com/home-assistant/core/blob/dev/homeassistant/components/media_player/__init__.py
  */
-export type DeviceClassesMediaPlayer = "tv" | "speaker" | "receiver";
+export type DeviceClassesMediaPlayer = "tv" | "speaker" | "receiver" | "projector";
 
 /**
  * From: https://github.com/home-assistant/core/blob/dev/homeassistant/components/sensor/const.py
@@ -471,11 +524,31 @@ export type State = boolean | number | string;
 export type Template = string;
 
 /**
+ * The value of an option that takes a template. Home Assistant reads numbers and booleans as text here
+ */
+export type TemplateValue = string | number | boolean;
+
+/**
+ * A boolean option, as cv.boolean accepts it: also as text or a number. Home Assistant reads YAML 1.1,
+ * where a plain `on` or `yes` is a boolean, but the language server reads YAML 1.2, where it's text
+ *
+ * @TJS-pattern ^\s*([Tt][Rr][Uu][Ee]|[Ff][Aa][Ll][Ss][Ee]|[Yy][Ee][Ss]|[Nn][Oo]|[Oo][Nn]|[Oo][Ff][Ff]|[Ee][Nn][Aa][Bb][Ll][Ee]|[Dd][Ii][Ss][Aa][Bb][Ll][Ee]|0|1)\s*$
+ */
+export type BooleanValue = boolean | number | string;
+
+/**
+ * A boolean option that also accepts a template
+ *
+ * @TJS-pattern ^\s*([Tt][Rr][Uu][Ee]|[Ff][Aa][Ll][Ss][Ee]|[Yy][Ee][Ss]|[Nn][Oo]|[Oo][Nn]|[Oo][Ff][Ff]|[Ee][Nn][Aa][Bb][Ll][Ee]|[Dd][Ii][Ss][Aa][Bb][Ll][Ee]|0|1)\s*$|\{[{%#]
+ */
+export type BooleanOrTemplate = boolean | number | string;
+
+/**
  * Dynamic template must contain Jinja
  *
  * @TJS-pattern \{(?:[%\{#])
  */
-export type DynamicTemplate = `{${"{" | "%" | "#"}${string}`;
+export type DynamicTemplate = `${string}{${"{" | "%" | "#"}${string}`;
 
 /**
  * A time of day, HH:MM or HH:MM:SS, as cv.time accepts it: the hour can have one digit
@@ -1627,37 +1700,75 @@ export type PrecipitationUnit =
   | "yd";
 
 export type SupportedFeature =
+  | SupportedFeatureAiTask
   | SupportedFeatureAlarmControlPanel
+  | SupportedFeatureAssistSatellite
+  | SupportedFeatureCalendar
   | SupportedFeatureCamera
   | SupportedFeatureClimate
+  | SupportedFeatureConversation
   | SupportedFeatureCover
   | SupportedFeatureFan
+  | SupportedFeatureHumidifier
+  | SupportedFeatureLawnMower
   | SupportedFeatureLight
   | SupportedFeatureLock
+  | SupportedFeatureMediaPlayer
+  | SupportedFeatureNotify
+  | SupportedFeatureRemote
+  | SupportedFeatureSiren
+  | SupportedFeatureTimerList
+  | SupportedFeatureTodo
   | SupportedFeatureUpdate
   | SupportedFeatureVacuum
+  | SupportedFeatureValve
+  | SupportedFeatureWaterHeater
   | SupportedFeatureWeather;
 
 /**
- * From: https://github.com/home-assistant/core/blob/dev/homeassistant/components/alarm_control_panel/const.py
+ * From: https://github.com/home-assistant/core/tree/dev/homeassistant/components/ai_task
  */
-export type SupportedFeatureAlarmControlPanel =
-  | "camera.AlarmControlPanelEntityFeature.ARM_HOME"
-  | "camera.AlarmControlPanelEntityFeature.ARM_AWAY"
-  | "camera.AlarmControlPanelEntityFeature.ARM_NIGHT"
-  | "camera.AlarmControlPanelEntityFeature.TRIGGER"
-  | "camera.AlarmControlPanelEntityFeature.ARM_CUSTOM_BYPASS"
-  | "camera.AlarmControlPanelEntityFeature.ARM_VACATION";
+export type SupportedFeatureAiTask =
+  | "ai_task.AITaskEntityFeature.GENERATE_DATA"
+  | "ai_task.AITaskEntityFeature.SUPPORT_ATTACHMENTS"
+  | "ai_task.AITaskEntityFeature.GENERATE_IMAGE"
+  | "ai_task.AITaskEntityFeature.EVALUATE";
 
 /**
- * From: https://github.com/home-assistant/core/blob/dev/homeassistant/components/camera/__init__.py
+ * From: https://github.com/home-assistant/core/tree/dev/homeassistant/components/alarm_control_panel
+ */
+export type SupportedFeatureAlarmControlPanel =
+  | "alarm_control_panel.AlarmControlPanelEntityFeature.ARM_HOME"
+  | "alarm_control_panel.AlarmControlPanelEntityFeature.ARM_AWAY"
+  | "alarm_control_panel.AlarmControlPanelEntityFeature.ARM_NIGHT"
+  | "alarm_control_panel.AlarmControlPanelEntityFeature.TRIGGER"
+  | "alarm_control_panel.AlarmControlPanelEntityFeature.ARM_CUSTOM_BYPASS"
+  | "alarm_control_panel.AlarmControlPanelEntityFeature.ARM_VACATION";
+
+/**
+ * From: https://github.com/home-assistant/core/tree/dev/homeassistant/components/assist_satellite
+ */
+export type SupportedFeatureAssistSatellite =
+  | "assist_satellite.AssistSatelliteEntityFeature.ANNOUNCE"
+  | "assist_satellite.AssistSatelliteEntityFeature.START_CONVERSATION";
+
+/**
+ * From: https://github.com/home-assistant/core/tree/dev/homeassistant/components/calendar
+ */
+export type SupportedFeatureCalendar =
+  | "calendar.CalendarEntityFeature.CREATE_EVENT"
+  | "calendar.CalendarEntityFeature.DELETE_EVENT"
+  | "calendar.CalendarEntityFeature.UPDATE_EVENT";
+
+/**
+ * From: https://github.com/home-assistant/core/tree/dev/homeassistant/components/camera
  */
 export type SupportedFeatureCamera =
   | "camera.CameraEntityFeature.ON_OFF"
   | "camera.CameraEntityFeature.STREAM";
 
 /**
- * From: https://github.com/home-assistant/core/blob/dev/homeassistant/components/climate/const.py
+ * From: https://github.com/home-assistant/core/tree/dev/homeassistant/components/climate
  */
 export type SupportedFeatureClimate =
   | "climate.ClimateEntityFeature.TARGET_TEMPERATURE"
@@ -1666,13 +1777,20 @@ export type SupportedFeatureClimate =
   | "climate.ClimateEntityFeature.FAN_MODE"
   | "climate.ClimateEntityFeature.PRESET_MODE"
   | "climate.ClimateEntityFeature.SWING_MODE"
-  | "climate.ClimateEntityFeature.AUX_HEAT"
   | "climate.ClimateEntityFeature.TURN_OFF"
   | "climate.ClimateEntityFeature.TURN_ON"
   | "climate.ClimateEntityFeature.SWING_HORIZONTAL_MODE";
 
 /**
- * From: https://github.com/home-assistant/core/blob/dev/homeassistant/components/cover/__init__.py
+ * From: https://github.com/home-assistant/core/tree/dev/homeassistant/components/conversation
+ */
+export type SupportedFeatureConversation =
+  | "conversation.ConversationEntityFeature.CONTROL"
+  | "conversation.ConversationEntityFeature.AUDIO_INPUT"
+  | "conversation.ConversationEntityFeature.AUDIO_OUTPUT";
+
+/**
+ * From: https://github.com/home-assistant/core/tree/dev/homeassistant/components/cover
  */
 export type SupportedFeatureCover =
   | "cover.CoverEntityFeature.OPEN"
@@ -1682,10 +1800,11 @@ export type SupportedFeatureCover =
   | "cover.CoverEntityFeature.OPEN_TILT"
   | "cover.CoverEntityFeature.CLOSE_TILT"
   | "cover.CoverEntityFeature.STOP_TILT"
-  | "cover.CoverEntityFeature.SET_TILT_POSITION";
+  | "cover.CoverEntityFeature.SET_TILT_POSITION"
+  | "cover.CoverEntityFeature.SPEED";
 
 /**
- * From: https://github.com/home-assistant/core/blob/dev/homeassistant/components/fan/__init__.py
+ * From: https://github.com/home-assistant/core/tree/dev/homeassistant/components/fan
  */
 export type SupportedFeatureFan =
   | "fan.FanEntityFeature.SET_SPEED"
@@ -1696,7 +1815,21 @@ export type SupportedFeatureFan =
   | "fan.FanEntityFeature.TURN_ON";
 
 /**
- * From: https://github.com/home-assistant/core/blob/dev/homeassistant/components/light/const.py
+ * From: https://github.com/home-assistant/core/tree/dev/homeassistant/components/humidifier
+ */
+export type SupportedFeatureHumidifier = "humidifier.HumidifierEntityFeature.MODES";
+
+/**
+ * From: https://github.com/home-assistant/core/tree/dev/homeassistant/components/lawn_mower
+ */
+export type SupportedFeatureLawnMower =
+  | "lawn_mower.LawnMowerEntityFeature.START_MOWING"
+  | "lawn_mower.LawnMowerEntityFeature.PAUSE"
+  | "lawn_mower.LawnMowerEntityFeature.DOCK"
+  | "lawn_mower.LawnMowerEntityFeature.STOP";
+
+/**
+ * From: https://github.com/home-assistant/core/tree/dev/homeassistant/components/light
  */
 export type SupportedFeatureLight =
   | "light.LightEntityFeature.EFFECT"
@@ -1704,12 +1837,85 @@ export type SupportedFeatureLight =
   | "light.LightEntityFeature.TRANSITION";
 
 /**
- * From: https://github.com/home-assistant/core/blob/dev/homeassistant/components/lock/__init__.py
+ * From: https://github.com/home-assistant/core/tree/dev/homeassistant/components/lock
  */
 export type SupportedFeatureLock = "lock.LockEntityFeature.OPEN";
 
 /**
- * From: https://github.com/home-assistant/core/blob/dev/homeassistant/components/update/const.py
+ * From: https://github.com/home-assistant/core/tree/dev/homeassistant/components/media_player
+ */
+export type SupportedFeatureMediaPlayer =
+  | "media_player.MediaPlayerEntityFeature.PAUSE"
+  | "media_player.MediaPlayerEntityFeature.SEEK"
+  | "media_player.MediaPlayerEntityFeature.VOLUME_SET"
+  | "media_player.MediaPlayerEntityFeature.VOLUME_MUTE"
+  | "media_player.MediaPlayerEntityFeature.PREVIOUS_TRACK"
+  | "media_player.MediaPlayerEntityFeature.NEXT_TRACK"
+  | "media_player.MediaPlayerEntityFeature.TURN_ON"
+  | "media_player.MediaPlayerEntityFeature.TURN_OFF"
+  | "media_player.MediaPlayerEntityFeature.PLAY_MEDIA"
+  | "media_player.MediaPlayerEntityFeature.VOLUME_STEP"
+  | "media_player.MediaPlayerEntityFeature.SELECT_SOURCE"
+  | "media_player.MediaPlayerEntityFeature.STOP"
+  | "media_player.MediaPlayerEntityFeature.CLEAR_PLAYLIST"
+  | "media_player.MediaPlayerEntityFeature.PLAY"
+  | "media_player.MediaPlayerEntityFeature.SHUFFLE_SET"
+  | "media_player.MediaPlayerEntityFeature.SELECT_SOUND_MODE"
+  | "media_player.MediaPlayerEntityFeature.BROWSE_MEDIA"
+  | "media_player.MediaPlayerEntityFeature.REPEAT_SET"
+  | "media_player.MediaPlayerEntityFeature.GROUPING"
+  | "media_player.MediaPlayerEntityFeature.MEDIA_ANNOUNCE"
+  | "media_player.MediaPlayerEntityFeature.MEDIA_ENQUEUE"
+  | "media_player.MediaPlayerEntityFeature.SEARCH_MEDIA";
+
+/**
+ * From: https://github.com/home-assistant/core/tree/dev/homeassistant/components/notify
+ */
+export type SupportedFeatureNotify = "notify.NotifyEntityFeature.TITLE";
+
+/**
+ * From: https://github.com/home-assistant/core/tree/dev/homeassistant/components/remote
+ */
+export type SupportedFeatureRemote =
+  | "remote.RemoteEntityFeature.LEARN_COMMAND"
+  | "remote.RemoteEntityFeature.DELETE_COMMAND"
+  | "remote.RemoteEntityFeature.ACTIVITY";
+
+/**
+ * From: https://github.com/home-assistant/core/tree/dev/homeassistant/components/siren
+ */
+export type SupportedFeatureSiren =
+  | "siren.SirenEntityFeature.TURN_ON"
+  | "siren.SirenEntityFeature.TURN_OFF"
+  | "siren.SirenEntityFeature.TONES"
+  | "siren.SirenEntityFeature.VOLUME_SET"
+  | "siren.SirenEntityFeature.DURATION";
+
+/**
+ * From: https://github.com/home-assistant/core/tree/dev/homeassistant/components/timer_list
+ */
+export type SupportedFeatureTimerList =
+  | "timer_list.TimerListEntityFeature.CREATE_TIMER"
+  | "timer_list.TimerListEntityFeature.PAUSE_TIMER"
+  | "timer_list.TimerListEntityFeature.CANCEL_TIMER"
+  | "timer_list.TimerListEntityFeature.ADD_TIME"
+  | "timer_list.TimerListEntityFeature.REMOVE_TIMER"
+  | "timer_list.TimerListEntityFeature.FINISH_TIMER";
+
+/**
+ * From: https://github.com/home-assistant/core/tree/dev/homeassistant/components/todo
+ */
+export type SupportedFeatureTodo =
+  | "todo.TodoListEntityFeature.CREATE_TODO_ITEM"
+  | "todo.TodoListEntityFeature.DELETE_TODO_ITEM"
+  | "todo.TodoListEntityFeature.UPDATE_TODO_ITEM"
+  | "todo.TodoListEntityFeature.MOVE_TODO_ITEM"
+  | "todo.TodoListEntityFeature.SET_DUE_DATE_ON_ITEM"
+  | "todo.TodoListEntityFeature.SET_DUE_DATETIME_ON_ITEM"
+  | "todo.TodoListEntityFeature.SET_DESCRIPTION_ON_ITEM";
+
+/**
+ * From: https://github.com/home-assistant/core/tree/dev/homeassistant/components/update
  */
 export type SupportedFeatureUpdate =
   | "update.UpdateEntityFeature.INSTALL"
@@ -1719,26 +1925,44 @@ export type SupportedFeatureUpdate =
   | "update.UpdateEntityFeature.RELEASE_NOTES";
 
 /**
- * From: https://github.com/home-assistant/core/blob/dev/homeassistant/components/vacuum/__init__.py
+ * From: https://github.com/home-assistant/core/tree/dev/homeassistant/components/vacuum
  */
 export type SupportedFeatureVacuum =
-  | "vacuum.VacuumEntityFeature.TURN_ON" /**@deprecated not supported by StateVacuumEntity */
-  | "vacuum.VacuumEntityFeature.TURN_OFF" /**@deprecated not supported by StateVacuumEntity */
+  | "vacuum.VacuumEntityFeature.TURN_ON"
+  | "vacuum.VacuumEntityFeature.TURN_OFF"
   | "vacuum.VacuumEntityFeature.PAUSE"
   | "vacuum.VacuumEntityFeature.STOP"
   | "vacuum.VacuumEntityFeature.RETURN_HOME"
   | "vacuum.VacuumEntityFeature.FAN_SPEED"
-  | "vacuum.VacuumEntityFeature.BATTERY"
-  | "vacuum.VacuumEntityFeature.STATUS" /**@deprecated not supported by StateVacuumEntity */
+  | "vacuum.VacuumEntityFeature.STATUS"
   | "vacuum.VacuumEntityFeature.SEND_COMMAND"
   | "vacuum.VacuumEntityFeature.LOCATE"
   | "vacuum.VacuumEntityFeature.CLEAN_SPOT"
   | "vacuum.VacuumEntityFeature.MAP"
   | "vacuum.VacuumEntityFeature.STATE"
-  | "vacuum.VacuumEntityFeature.START";
+  | "vacuum.VacuumEntityFeature.START"
+  | "vacuum.VacuumEntityFeature.CLEAN_AREA";
 
 /**
- * From: https://github.com/home-assistant/core/blob/dev/homeassistant/components/weather/const.py
+ * From: https://github.com/home-assistant/core/tree/dev/homeassistant/components/valve
+ */
+export type SupportedFeatureValve =
+  | "valve.ValveEntityFeature.OPEN"
+  | "valve.ValveEntityFeature.CLOSE"
+  | "valve.ValveEntityFeature.SET_POSITION"
+  | "valve.ValveEntityFeature.STOP";
+
+/**
+ * From: https://github.com/home-assistant/core/tree/dev/homeassistant/components/water_heater
+ */
+export type SupportedFeatureWaterHeater =
+  | "water_heater.WaterHeaterEntityFeature.TARGET_TEMPERATURE"
+  | "water_heater.WaterHeaterEntityFeature.OPERATION_MODE"
+  | "water_heater.WaterHeaterEntityFeature.AWAY_MODE"
+  | "water_heater.WaterHeaterEntityFeature.ON_OFF";
+
+/**
+ * From: https://github.com/home-assistant/core/tree/dev/homeassistant/components/weather
  */
 export type SupportedFeatureWeather =
   | "weather.WeatherEntityFeature.FORECAST_DAILY"
