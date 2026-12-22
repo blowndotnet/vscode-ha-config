@@ -71,7 +71,7 @@ categories:
     semver-increment: "patch"
 # Keeps a package such as @types/node in a title from becoming a mention
 change-title-escapes: "@"
-change-template: "- $TITLE @$AUTHOR (#$NUMBER)"
+change-template: "- $CHANGE_TITLE @$CHANGE_AUTHOR ($CHANGE_REFERENCE)"
 # A bot's name comes as a link, which the @ before it breaks. This writes it as the Dependency
 # release workflow does.
 replacers:
