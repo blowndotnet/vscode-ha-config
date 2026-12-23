@@ -779,7 +779,7 @@
     "esbuild": "^0.28.2",
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.2.0",
-    "glob": "^15.0.8",
+    "glob": "^15.0.9",
     "husky": "^9.1.7",
     "lint-staged": "^17.7.0",
     "markdown-it": "^15.1.1",
