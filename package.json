@@ -795,7 +795,7 @@
   "dependencies": {
     "@vscode/extension-telemetry": "^1.5.2",
     "axios": "^1.22.0",
-    "bufferutil": "^4.2.0",
+    "bufferutil": "^4.3.0",
     "home-assistant-js-websocket": "^9.11.0",
     "picomatch": "^4.0.7",
     "utf-8-validate": "^6.1.0",
