@@ -798,7 +798,7 @@
     "bufferutil": "^4.2.0",
     "home-assistant-js-websocket": "^9.11.0",
     "picomatch": "^4.0.7",
-    "utf-8-validate": "^6.1.0",
+    "utf-8-validate": "^6.2.0",
     "uuid": "^14.0.3",
     "vscode-json-languageservice": "^5.7.2",
     "vscode-languageclient": "^12.0.0",
