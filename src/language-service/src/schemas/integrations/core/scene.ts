@@ -44,6 +44,8 @@ interface Item {
   metadata?: any;
 }
 
+// The scene editor saves every attribute, also those without a value, such as the brightness
+// of a light that is off, so these can be null
 /**
  * @TJS-additionalProperties true
  */
@@ -54,12 +56,12 @@ export interface ItemEntity {
    * @minimum 0
    * @maximum 255
    */
-  brightness?: number | string;
-  source?: string;
+  brightness?: number | string | null;
+  source?: string | null;
   /**
    * @minimum 1
    */
-  color_temp?: number | string;
+  color_temp?: number | string | null;
   xy_color?: any;
 
   /**

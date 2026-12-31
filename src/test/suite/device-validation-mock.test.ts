@@ -283,6 +283,65 @@ automation:
     assert.strictEqual(deviceDiagnostics[0].message, "Device 'unknown_device_alt' does not exist in your Home Assistant instance");
   });
 
+  test("Should not warn for an entity's saved attributes in a scene", async () => {
+    // A scenes.yaml saved by the scene editor. device_id is the light integration's own ID
+    const content = `
+- id: '1763690609803'
+  name: Bedtime
+  entities:
+    light.hallway:
+      brightness:
+      device_id: '15'
+      state: 'off'
+  metadata:
+    light.hallway:
+      entity_only: true
+`;
+
+    const document = TextDocument.create("file://scenes.yaml", "yaml", 1, content);
+    const diagnostics = await languageService.getDiagnostics(document);
+
+    assert.deepStrictEqual(diagnostics.filter(d => d.code === "unknown-device"), []);
+  });
+
+  test("Should skip saved attributes in scene.apply but check the action's devices", async () => {
+    const content = `
+automation:
+  - alias: "Test Automation"
+    actions:
+      - action: scene.apply
+        data:
+          entities:
+            light.hallway:
+              device_id: '15'
+      - action: light.turn_on
+        target:
+          device_id: unknown_device
+`;
+
+    const document = TextDocument.create("file://test.yaml", "yaml", 1, content);
+    const diagnostics = await languageService.getDiagnostics(document);
+
+    assert.deepStrictEqual(
+      diagnostics.filter(d => d.code === "unknown-device").map(d => d.message),
+      ["Device 'unknown_device' does not exist in your Home Assistant instance"],
+    );
+  });
+
+  test("Should still check devices in a list of entities", async () => {
+    const content = `
+type: entities
+entities:
+  - entity: light.hallway
+    device_id: unknown_device
+`;
+
+    const document = TextDocument.create("file://test.yaml", "yaml", 1, content);
+    const diagnostics = await languageService.getDiagnostics(document);
+
+    assert.strictEqual(diagnostics.filter(d => d.code === "unknown-device").length, 1);
+  });
+
   test("Device validation skips commented lines", async () => {
     const content = `
 # This is a comment with device_id: commented_device

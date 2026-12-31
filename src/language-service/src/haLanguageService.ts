@@ -41,7 +41,7 @@ import { Includetype } from "./haConfig/dto";
 import { acceptTaggedValues, unvalidatedValueTags } from "./utils/taggedValues";
 import { IConfigurationService } from "./configuration";
 import { applyIgnoreDirectives } from "./utils/ignoreDirectives";
-import { findKeyValues, KeyValue } from "./utils/keyValues";
+import { findKeyValues, isEntityStateAttribute, KeyValue } from "./utils/keyValues";
 import { runtimeNamesInTemplate } from "./utils/templateNames";
 import { findConfigBlocks, formatPath, locateError } from "./utils/configBlocks";
 
@@ -340,8 +340,8 @@ export class HomeAssistantLanguageService {
   /**
    * Returns a warning for each value of the given keys that `check` reports, at the value's
    * place in the document. The keys are found in the parsed YAML (see findKeyValues), and
-   * templates and empty values are skipped. With splitCommas, a value such as
-   * "light.a, light.b" is checked one ID at a time.
+   * templates, empty values and an entity's saved attributes are skipped. With splitCommas, a
+   * value such as "light.a, light.b" is checked one ID at a time.
    */
   private findUnknownReferences(
     document: TextDocument,
@@ -354,6 +354,11 @@ export class HomeAssistantLanguageService {
 
     for (const keyValue of findKeyValues(text, keys)) {
       const { value } = keyValue;
+      // An integration can give its entities an attribute such as device_id with its own ID
+      // in it, and Home Assistant's scene editor saves every attribute
+      if (isEntityStateAttribute(keyValue.path)) {
+        continue;
+      }
       // A template is checked by Home Assistant when it renders, so the whole value is
       // skipped before splitting it: a comma inside a template isn't a list separator
       if (value.includes("{{") || value.includes("{%") || value.includes("}}")) {

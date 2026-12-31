@@ -81,3 +81,14 @@ export function findKeyValues(text: string, keys: readonly string[]): KeyValue[]
 
   return results;
 }
+
+/**
+ * Whether a key with this path is part of an entity's saved state: below an entity ID in an
+ * entities: mapping, as in a scene or the scene.apply and scene.create actions. Those keys
+ * are the entity's attributes, not references to anything in Home Assistant.
+ */
+export function isEntityStateAttribute(path: readonly string[]): boolean {
+  return path.some(
+    (key, index) => index > 0 && path[index - 1] === "entities" && /^[a-z0-9_]+\.[a-z0-9_]+$/.test(key),
+  );
+}

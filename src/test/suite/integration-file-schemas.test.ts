@@ -62,6 +62,33 @@ suite("Integration file schemas", () => {
     assert.deepEqual(await diagnostics("binary_sensor", text), []);
   });
 
+  test("a scene with attributes that have no value isn't reported", async () => {
+    // The scene editor saves these for a light that is off
+    const text = [
+      "- id: '1763690609803'",
+      "  name: Bedtime",
+      "  entities:",
+      "    light.hallway:",
+      "      brightness:",
+      "      color_temp: null",
+      "      source:",
+      "      state: 'off'",
+      "",
+    ].join("\n");
+    assert.deepEqual(await diagnostics("scene", text), []);
+  });
+
+  test("a scene with a brightness that is too high is reported", async () => {
+    const text = [
+      "- name: Bedtime",
+      "  entities:",
+      "    light.hallway:",
+      "      brightness: 300",
+      "",
+    ].join("\n");
+    assert.equal((await diagnostics("scene", text)).length, 1);
+  });
+
   test("camera has the camera schema, not the proxy one", () => {
     assert.ok(schemaText("camera").includes("\"OtherPlatform\""));
   });
